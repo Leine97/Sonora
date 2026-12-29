@@ -1,0 +1,27 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/*
+!src-tauri/gen/android/
+*.jks
+*.keystore
+*.apk
+*.aab
+local.properties
+*.log
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.key
+*.p12
+*.private
+*.private.key
+.vs/
+.idea/
+Thumbs.db
+*.dpapi
+*.idsig

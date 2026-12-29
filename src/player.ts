@@ -1,0 +1,687 @@
+import { android, AndroidAudio } from "./android";
+import { downloads as cache } from "./downloads";
+import type Hls from "hls.js";
+import {
+  api,
+  deviceInfo,
+  ensureDetails,
+  type Book,
+  type Chapter,
+  type Progress,
+} from "./library";
+type Track = {
+  contentUrl: string;
+  startOffset: number;
+  duration: number;
+  title?: string;
+};
+type Session = {
+  local?: {
+    id: string;
+    startedAt: number;
+    startTime: number;
+    timeListening: number;
+  };
+  id: string;
+  currentTime: number;
+  duration: number;
+  audioTracks: Track[];
+  chapters: Chapter[];
+};
+const audio = android ? new AndroidAudio() : new Audio();
+export const prefs = (key: string, fallback: number) =>
+  Number(localStorage.getItem(key) ?? fallback);
+class Player {
+  book?: Book;
+  session?: Session;
+  queue: Book[] = [];
+  chapters: Chapter[] = [];
+  media = "";
+  time = 0;
+  duration = 0;
+  playing = false;
+  busy = false;
+  speed = prefs("speed", 1);
+  volume = prefs("volume", 0.85);
+  back = prefs("back", 15);
+  forward = prefs("forward", 30);
+  sleep = 0;
+  chapterEnd = 0;
+  update = () => {};
+  warn = (_message: string) => {};
+  progress = (_book: Book, _p: Progress) => {};
+  resume = (_book: Book) => 0;
+  private ahead = "";
+  prefetch() {
+    const b = this.book;
+    if (!b || !cache.enabled || b.sample) return;
+    if (cache.mode !== "off")
+      void ensureDetails(b)
+        .then(() => {
+          if (this.book === b && cache.enabled)
+            cache.enqueue(b, this.time, cache.mode, true, {
+              currentTime: this.time,
+              duration: this.duration,
+              isFinished: false,
+              lastUpdate: Date.now(),
+            });
+        })
+        .catch(() => this.warn("Could not preload this title."));
+    const next = this.queue[0];
+    if (next && cache.queueNext)
+      void ensureDetails(next)
+        .then(() => {
+          if (cache.enabled && cache.queueNext && this.queue[0] === next)
+            cache.enqueue(next, this.resume(next), "five", true);
+        })
+        .catch(() => this.warn("Could not preload the next title."));
+  }
+  private sampleUrl = "";
+  private stopAtBoundary = false;
+  private hls?: Hls;
+  private track = -1;
+  private listened = 0;
+  private lastTick = 0;
+  private dirty = false;
+  private pending = Promise.resolve();
+  private generation = 0;
+  private transcoding = false;
+  private pausedAt = 0;
+  private interrupted = false;
+  get chapter() {
+    return this.chapters.findLastIndex((c) => c.start <= this.time + 0.01);
+  }
+  constructor() {
+    audio.volume = this.volume;
+    if (audio instanceof AndroidAudio) {
+      audio.back = this.back;
+      audio.forward = this.forward;
+      audio.onSkip = (delta) => {
+        const track = this.session?.audioTracks[this.track];
+        if (track && !this.busy)
+          void this.seek(track.startOffset + audio.currentTime + delta);
+      };
+      audio.onNativeSeek = () => {
+        const before = this.time;
+        if (audio instanceof AndroidAudio) audio.ontimeupdate();
+        if (
+          audio.paused &&
+          !this.busy &&
+          this.session &&
+          Math.abs(this.time - before) > 0.1
+        ) {
+          this.dirty = true;
+          void this.sync();
+        }
+      };
+      window.addEventListener("offline", () => {
+        if (this.session) this.interrupted = true;
+      });
+      audio.onfailure = () => {
+        this.playing = false;
+        this.update();
+        this.warn("Android playback is unavailable. Tap Play to retry.");
+      };
+      audio.onSleep = () => {
+        this.sleep = this.chapterEnd = 0;
+        this.update();
+      };
+    }
+    audio.onplaying = () => {
+      this.pausedAt = 0;
+      this.interrupted = false;
+      this.playing = true;
+      this.lastTick = performance.now();
+      this.update();
+    };
+    audio.onpause = () => {
+      if (audio instanceof AndroidAudio && this.session && this.track >= 0) {
+        if (this.playing) this.dirty = true;
+        this.pausedAt = Date.now();
+        this.time =
+          audio.currentTime + this.session.audioTracks[this.track].startOffset;
+      }
+      this.tick();
+      this.playing = false;
+      this.update();
+      if (!audio.ended && !this.busy) this.sync();
+    };
+    audio.ontimeupdate = () => {
+      if (!this.session || this.track < 0 || !audio.readyState) return;
+      this.tick();
+      this.time =
+        audio.currentTime + this.session.audioTracks[this.track].startOffset;
+      if (this.playing) {
+        this.dirty = true;
+        const step = [
+          this.book?.key,
+          this.chapter,
+          this.track,
+          this.queue[0]?.key,
+          cache.mode,
+          cache.queueNext,
+        ].join(":");
+        if (step !== this.ahead) {
+          this.ahead = step;
+          this.prefetch();
+        }
+      }
+      if (this.chapterEnd && this.time >= this.chapterEnd) {
+        this.stopAtBoundary = audio.ended;
+        this.chapterEnd = 0;
+        audio.pause();
+      }
+      this.update();
+    };
+    audio.onended = () => {
+      if (!this.session) return;
+      const next = this.session.audioTracks[this.track + 1];
+      if (
+        this.stopAtBoundary ||
+        (this.chapterEnd && this.chapterEnd <= this.time + 0.2)
+      ) {
+        this.stopAtBoundary = false;
+        this.chapterEnd = 0;
+        if (next) this.seek(next.startOffset, false);
+        else {
+          this.time = this.duration;
+          this.dirty = true;
+          this.sync();
+        }
+        this.update();
+        return;
+      }
+      if (next) {
+        this.seek(next.startOffset, true);
+        return;
+      }
+      this.time = this.duration;
+      this.dirty = true;
+      this.sync();
+      if (this.queue.length) this.next();
+      else {
+        this.playing = false;
+        this.update();
+      }
+    };
+    audio.onerror = (network: unknown) => {
+      if (!this.session || !audio.getAttribute("src")) return;
+      if (
+        network === true &&
+        !this.book?.sample &&
+        this.session.id !== "offline"
+      ) {
+        this.interrupted = true;
+        this.playing = false;
+        this.update();
+        this.warn("Connection interrupted. Tap Play to reconnect.");
+        return;
+      }
+      if (this.session.id === "offline") {
+        this.playing = false;
+        this.update();
+        this.warn(
+          "This part is unavailable offline or the codec needs server transcoding.",
+        );
+        return;
+      }
+      if (!this.transcoding && !this.book?.sample)
+        this.start(this.book!, this.time, true);
+      else
+        this.warn(
+          "Cannot play this audio. Check the server connection and codec support.",
+        );
+    };
+    setInterval(() => {
+      if (this.sleep) {
+        if (Date.now() >= this.sleep) {
+          this.sleep = 0;
+          audio.pause();
+        }
+        this.update();
+      }
+    }, 1000);
+    setInterval(() => {
+      if (this.playing) this.sync();
+    }, 10000);
+    if (!android && navigator.mediaSession) {
+      const handlers: Partial<
+        Record<MediaSessionAction, MediaSessionActionHandler>
+      > = {
+        play: () => this.play(),
+        pause: () => audio.pause(),
+        seekbackward: () => this.seek(this.time - this.back),
+        seekforward: () => this.seek(this.time + this.forward),
+        previoustrack: () => this.previous(),
+        nexttrack: () => this.advance(),
+        seekto: (d) => this.seek(d.seekTime || 0),
+      };
+      for (const [name, fn] of Object.entries(handlers))
+        try {
+          navigator.mediaSession.setActionHandler(
+            name as MediaSessionAction,
+            fn,
+          );
+        } catch {}
+    }
+  }
+  private tick() {
+    const now = performance.now();
+    if (this.playing && !audio.seeking && audio.readyState >= 2)
+      this.listened += Math.min(2, (now - this.lastTick) / 1000);
+    this.lastTick = now;
+  }
+  sync(close = false) {
+    const s = this.session,
+      b = this.book;
+    if (!s || !b || (!this.dirty && !close)) return this.pending;
+    this.tick();
+    const data = {
+      currentTime: this.time,
+      duration: this.duration,
+      timeListened: Math.floor(this.listened),
+    };
+    this.listened -= data.timeListened;
+    const timestamp = Date.now();
+    const position = {
+      ...data,
+      lastUpdate: timestamp,
+      isFinished: this.time >= this.duration - 0.05,
+    };
+    if (this.dirty) cache.store(b, position, true);
+    if (this.dirty) this.progress(b, position);
+    const send = this.dirty || data.timeListened;
+    this.dirty = false;
+    const scope = cache.c?.scope;
+    const saveLocal = () => {
+      if (!scope || cache.c?.scope !== scope || !send) return;
+      const record = (s.local ??= {
+        id: crypto.randomUUID(),
+        startedAt: timestamp - data.timeListened * 1000,
+        startTime: Math.max(
+          0,
+          data.currentTime - data.timeListened * this.speed,
+        ),
+        timeListening: 0,
+      });
+      record.timeListening += data.timeListened;
+      if (record.timeListening > 0)
+        cache.recordListening(b, {
+          ...record,
+          updatedAt: timestamp,
+          currentTime: data.currentTime,
+          duration: data.duration,
+        });
+    };
+    if (s.id === "offline") saveLocal();
+    else if (!b.sample)
+      this.pending = this.pending.then(async () => {
+        if (s.local) {
+          saveLocal();
+          return;
+        }
+        try {
+          await api(
+            "session/" + s.id + (close ? "/close" : "/sync"),
+            "POST",
+            send ? data : null,
+          );
+          if (send) cache.clearPending(b, timestamp);
+        } catch (e) {
+          if (send && cache.available(b, data.currentTime)) {
+            saveLocal();
+            this.warn(
+              "Listening saved on this device. Sonora will retry automatically.",
+            );
+          } else {
+            if (!close && this.session === s) {
+              this.dirty = true;
+              this.listened += data.timeListened;
+            }
+            this.warn("Progress sync failed. " + String(e));
+          }
+        }
+      });
+    return this.pending;
+  }
+  async stop() {
+    this.generation++;
+    this.ahead = "";
+    audio.pause();
+    const closing = this.sync(true);
+    this.pausedAt = 0;
+    this.interrupted = false;
+    this.session = undefined;
+    this.track = -1;
+    this.hls?.destroy();
+    this.hls = undefined;
+    if (this.sampleUrl) URL.revokeObjectURL(this.sampleUrl);
+    this.sampleUrl = "";
+    this.stopAtBoundary = false;
+    audio.removeAttribute("src");
+    audio.load();
+    if (!android && navigator.mediaSession)
+      navigator.mediaSession.metadata = null;
+    this.book = undefined;
+    this.time = this.duration = this.listened = this.chapterEnd = 0;
+    this.chapters = [];
+    this.playing = false;
+    this.busy = false;
+    this.update();
+    await closing;
+  }
+  async start(
+    b: Book,
+    at?: number,
+    forceTranscode = false,
+    renew = false,
+    autoplay = true,
+  ) {
+    if (this.busy && (!forceTranscode || renew)) return;
+    // Keep the paused player and position available if reconnection fails.
+    const previous = renew ? this.session : undefined;
+    const closing = previous ? undefined : this.stop();
+    const token = this.generation;
+    this.busy = true;
+    this.book = b;
+    this.update();
+    try {
+      await closing;
+      if (token !== this.generation) return;
+      if (b.needsDetails && cache.saved.has(b.key)) {
+        const saved = cache.saved.get(b.key)!.book;
+        b.tracks = saved.tracks;
+        b.chapters = saved.chapters;
+      }
+      const offline = (): Session => {
+        const time = at ?? this.resume(b);
+        if (!cache.available(b, time))
+          throw Error(
+            "This part is not downloaded. Open Downloads and play a saved section.",
+          );
+        return {
+          id: "offline",
+          local: {
+            id: crypto.randomUUID(),
+            startedAt: Date.now(),
+            startTime: time,
+            timeListening: 0,
+          },
+          currentTime: time,
+          duration: b.duration,
+          chapters: b.chapters,
+          audioTracks: b.tracks,
+        };
+      };
+      const s: Session = b.sample
+        ? {
+            id: "sample",
+            currentTime: this.resume(b),
+            duration: b.duration,
+            chapters: b.chapters,
+            audioTracks: [
+              { contentUrl: b.sample, startOffset: 0, duration: b.duration },
+            ],
+          }
+        : cache.c?.offline
+          ? offline()
+          : await api(
+              "items/" + b.id + "/play" + (b.episode ? "/" + b.episode : ""),
+              "POST",
+              {
+                deviceInfo: deviceInfo(),
+                mediaPlayer: "html5",
+                forceTranscode,
+                supportedMimeTypes: [
+                  "audio/mpeg",
+                  "audio/mp3",
+                  "audio/mp4",
+                  "audio/m4a",
+                  "audio/x-m4a",
+                  "audio/x-m4b",
+                  "audio/aac",
+                  "audio/flac",
+                  "audio/ogg",
+                  "audio/webm",
+                  "audio/wav",
+                ].filter((m) => audio.canPlayType(m)),
+              },
+            ).catch((e) => {
+              if (
+                !forceTranscode &&
+                cache.available(b, at ?? this.resume(b)) &&
+                /sending request|timed out|connect|50[0234]/i.test(String(e))
+              ) {
+                this.warn(
+                  "Playing from downloads. Sonora will sync automatically.",
+                );
+                return offline();
+              }
+              throw e;
+            });
+      if (token !== this.generation) {
+        if (!b.sample && s.id !== "offline")
+          await api("session/" + s.id + "/close", "POST");
+        return;
+      }
+      if (!s.audioTracks?.length) throw Error("No playable tracks found.");
+      if (previous) {
+        if (previous.id !== s.id) void this.sync(true);
+        // Keep any seek made while the replacement session was opening.
+        if (previous.id !== "offline") at = this.time;
+        this.track = -1;
+        this.interrupted = false;
+        this.pausedAt = 0;
+      }
+      this.session = s;
+      this.duration =
+        s.duration ||
+        b.duration ||
+        s.audioTracks.reduce((n, t) => n + t.duration, 0);
+      this.chapters = s.chapters?.length
+        ? s.chapters
+        : b.chapters.length
+          ? b.chapters
+          : s.audioTracks.map((t, i) => ({
+              start: t.startOffset,
+              end: t.startOffset + t.duration,
+              title: t.title || "Track " + (i + 1),
+            }));
+      this.transcoding =
+        forceTranscode || s.audioTracks[0].contentUrl.includes(".m3u8");
+      if (!android && navigator.mediaSession)
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: b.title,
+          artist: b.author,
+          album: "Sonora",
+          artwork: b.cover ? [{ src: b.cover }] : [],
+        });
+      this.seek(at ?? s.currentTime ?? 0, autoplay);
+    } catch (e) {
+      if (token === this.generation) {
+        this.warn(String(e));
+        if (!previous) this.book = undefined;
+      }
+    } finally {
+      if (token === this.generation) {
+        this.busy = false;
+        this.update();
+      }
+    }
+  }
+  async seek(pos: number, play = !audio.paused) {
+    const s = this.session;
+    if (!s) return;
+    const target = Math.max(
+      0,
+      Math.min(pos, Math.max(0, this.duration - 0.01)),
+    );
+    if (s.id === "offline" && !cache.available(this.book!, target)) {
+      audio.pause();
+      // Stay on disk after reconnect until we actually reach a missing track.
+      // Keep the old session usable if opening the online one fails.
+      if (cache.c && !cache.c.offline && this.book && !this.busy) {
+        await this.start(this.book, target, false, true, play);
+        return;
+      }
+      this.warn("This section has not been downloaded yet.");
+      return;
+    }
+    this.time = target;
+    const index = Math.max(
+      0,
+      s.audioTracks.findLastIndex((t) => t.startOffset <= this.time),
+    );
+    const track = s.audioTracks[index],
+      offset = this.time - track.startOffset;
+    if (audio instanceof AndroidAudio) {
+      if (index !== this.track) {
+        this.track = index;
+        audio.track(
+          this.book!,
+          this.book?.sample
+            ? "asset://" + this.book.sample
+            : this.media + track.contentUrl,
+          offset,
+          play,
+          this.speed,
+          this.volume,
+        );
+      } else {
+        audio.seek(offset);
+        if (play && audio.paused) this.play();
+      }
+      this.update();
+      if (!play) {
+        this.dirty = true;
+        this.sync();
+      }
+      return;
+    }
+    if (index !== this.track) {
+      this.hls?.destroy();
+      this.hls = undefined;
+      this.track = index;
+      let url = this.media + track.contentUrl;
+      if (this.book?.sample) {
+        try {
+          const blob = await (await fetch(this.book.sample)).blob();
+          if (s !== this.session) return;
+          url = this.sampleUrl = URL.createObjectURL(blob);
+        } catch (e) {
+          this.warn(String(e));
+          return;
+        }
+      }
+      if (url.includes(".m3u8")) {
+        try {
+          const H = (await import("hls.js")).default;
+          if (s !== this.session) return;
+          const h = (this.hls = new H({ startPosition: offset }));
+          h.on(H.Events.ERROR, (_, event) => {
+            if (event.fatal)
+              this.warn("Server transcoding failed. " + event.details);
+          });
+          h.loadSource(url);
+          h.attachMedia(audio);
+        } catch (e) {
+          this.warn(String(e));
+          return;
+        }
+      } else {
+        audio.src = url;
+        audio.currentTime = offset;
+      }
+    } else audio.currentTime = offset;
+    audio.playbackRate = this.speed;
+    this.update();
+    if (play) this.play();
+    else {
+      this.dirty = true;
+      this.sync();
+    }
+  }
+  play() {
+    if (android && this.busy) return;
+    if (
+      android &&
+      this.session &&
+      this.book &&
+      !this.book.sample &&
+      this.session.id !== "offline" &&
+      (this.interrupted ||
+        (this.pausedAt && Date.now() - this.pausedAt >= 5 * 60_000)) &&
+      (this.transcoding || !cache.available(this.book, this.time))
+    ) {
+      void this.start(this.book, this.time, this.transcoding, true);
+      return;
+    }
+    if (this.session)
+      audio.play().catch((e) => {
+        if (e.name !== "AbortError" && e.name !== "NotSupportedError")
+          this.warn(e.message);
+      });
+  }
+  updateTimer() {
+    if (audio instanceof AndroidAudio) {
+      const offset = this.session?.audioTracks[this.track]?.startOffset || 0;
+      audio.setTimer(this.sleep, Math.max(0, this.chapterEnd - offset));
+    }
+  }
+  toggle() {
+    if (!audio.paused) audio.pause();
+    else if (this.time >= this.duration - 0.05) this.seek(0, true);
+    else this.play();
+  }
+  previous() {
+    const c = this.chapters[this.chapter];
+    this.seek(
+      c && this.time - c.start > 4
+        ? c.start
+        : this.chapters[this.chapter - 1]?.start || 0,
+    );
+  }
+  advance() {
+    const c = this.chapters[this.chapter + 1];
+    if (c) this.seek(c.start);
+    else this.next();
+  }
+  async next(index = 0) {
+    if (this.busy || !this.queue[index]) return;
+    const queue = this.queue;
+    const [book] = queue.splice(index, 1);
+    const opening = this.start(book);
+    const generation = this.generation;
+    await opening;
+    // A failed session request should leave the title available for retry.
+    if (
+      !this.session &&
+      this.generation === generation &&
+      this.queue === queue
+    ) {
+      queue.splice(index, 0, book);
+      this.update();
+    }
+  }
+  private lastVolume = prefs("lastVolume", 0.85);
+  toggleMute() {
+    this.set("volume", this.volume ? 0 : this.lastVolume);
+  }
+  set(key: "speed" | "volume" | "back" | "forward", n: number) {
+    if (key === "volume" && !n && this.volume) {
+      this.lastVolume = this.volume;
+      localStorage.setItem("lastVolume", String(this.lastVolume));
+    }
+    this[key] = n;
+    localStorage.setItem(key, String(n));
+    audio.playbackRate = this.speed;
+    audio.volume = this.volume;
+    if (audio instanceof AndroidAudio) {
+      audio.back = this.back;
+      audio.forward = this.forward;
+      audio.settings();
+    }
+    this.update();
+  }
+}
+export const player = new Player();

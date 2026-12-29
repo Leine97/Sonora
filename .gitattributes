@@ -1,0 +1,8 @@
+* text=auto
+*.mp3 binary
+*.png binary
+*.ico binary
+*.icns binary
+
+*.jar binary
+gradlew text eol=lf

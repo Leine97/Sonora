@@ -1,0 +1,8 @@
+{
+  "app": {
+    "windows": [
+      { "label": "main", "title": "Sonora", "backgroundColor": "#101113" }
+    ]
+  },
+  "bundle": { "android": { "minSdkVersion": 26 } }
+}
