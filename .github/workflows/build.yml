@@ -1,0 +1,82 @@
+name: Build Sonora
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            os: windows-2025
+          - platform: android
+            os: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install locked dependencies and check version
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$v") { throw "Version mismatch" }
+          if ((Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version -ne $v) { throw "Tauri version mismatch" }
+          rustup default stable
+          npm ci
+      - name: Prepare Android SDK and Rust targets
+        if: matrix.platform == 'android'
+        shell: bash
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          sdkmanager "platforms;android-36" "platforms;android-37" "build-tools;37.0.0" "ndk;27.2.12479018"
+          rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+      - name: Build release
+        shell: pwsh
+        run: |
+          ./scripts/build.ps1 ${{ matrix.platform }}
+          git diff --exit-code -- src-tauri/Cargo.lock
+      - name: Test Windows and mobile interfaces
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $env:RUSTFLAGS = "--remap-path-prefix=$HOME=/build/home --remap-path-prefix=$PWD=/build/sonora"
+          cargo test --release --locked --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
+          if ($LASTEXITCODE) { throw "Rust tests failed" }
+          foreach ($test in 'layout','mobile','android-resume','favorites','updates') {
+            node "tests/$test.mjs"
+            if ($LASTEXITCODE) { throw "$test failed" }
+          }
+      - name: Collect Windows binaries
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory artifacts
+          Copy-Item src-tauri/target/release/sonora.exe artifacts
+          Copy-Item src-tauri/target/release/bundle/nsis/*_x64-setup.exe artifacts
+      - name: Collect unsigned universal APK
+        if: matrix.platform == 'android'
+        run: |
+          mkdir artifacts
+          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk artifacts/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sonora-${{ matrix.platform }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7

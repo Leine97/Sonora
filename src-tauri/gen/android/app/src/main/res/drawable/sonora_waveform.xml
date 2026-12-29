@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Preserve the 512-unit logo from public/sonora.svg in the center of the
+     adaptive layer. Android supplies the outer mask and motion margins. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="768"
+    android:viewportHeight="768">
+    <group android:translateX="128" android:translateY="128">
+        <path
+            android:pathData="M104,237v87 M180,172v212 M256,108v296 M332,128v212 M408,188v87"
+            android:strokeColor="#132215"
+            android:strokeWidth="46"
+            android:strokeLineCap="round" />
+    </group>
+</vector>
