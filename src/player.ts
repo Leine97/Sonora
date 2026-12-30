@@ -1,3 +1,4 @@
+import { connectOutput } from "./OutputSetting";
 import { android, AndroidAudio } from "./android";
 import { downloads as cache } from "./downloads";
 import type Hls from "hls.js";
@@ -29,6 +30,7 @@ type Session = {
   chapters: Chapter[];
 };
 const audio = android ? new AndroidAudio() : new Audio();
+if (audio instanceof HTMLMediaElement) connectOutput(audio);
 export const prefs = (key: string, fallback: number) =>
   Number(localStorage.getItem(key) ?? fallback);
 class Player {

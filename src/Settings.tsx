@@ -1,3 +1,4 @@
+import { OutputSetting } from "./OutputSetting";
 import { UpdateSettings } from "./Updates";
 import { compact } from "./android";
 import { tr, useLanguage, setLanguage } from "./i18n";
@@ -119,6 +120,7 @@ export function Settings({
               <AudioLines />
               {tr("Playback")}
             </h2>
+            <OutputSetting />
             <SpeedControl />
             <div className="skips">
               {(["back", "forward"] as const).map((k) => (

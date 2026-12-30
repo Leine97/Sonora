@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from "react";
 const de: Record<string, string> = {
+  "Audio output": "Audioausgabe",
+  "Windows default": "Windows-Standard",
+  "Device unavailable. Using Windows default.": "Gerät nicht verfügbar. Windows-Standard wird verwendet.",
+  "To list speakers, WebView2 may need microphone access. The app closes the microphone immediately.": "WebView2 benötigt eventuell Mikrofonzugriff, um Lautsprecher aufzulisten. Die App schließt das Mikrofon sofort wieder.",
+  "Allow microphone access to list devices": "Mikrofonzugriff für Geräteliste erlauben",
+  "Could not list audio devices.": "Audiogeräte konnten nicht geladen werden.",
   Updates: "Updates",
   "Checking…": "Suche läuft…",
   "Sonora is up to date.": "Sonora ist aktuell.",

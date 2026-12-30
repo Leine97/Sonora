@@ -1909,3 +1909,8 @@ aside .manage {
   margin-left: auto;
   max-width: 4em;
 }
+
+.outputSetting { min-width: 0; margin-bottom: 16px; }
+.outputSetting select { min-width: 0; text-overflow: ellipsis; }
+.outputSetting p { font-size: 13px; line-height: 1.45; margin: 8px 0; }
+.outputSetting button { white-space: normal; height: auto; padding: 9px 14px; font-size: 13px; }

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.4.2](https://github.com/Leine97/Sonora/releases/tag/v0.4.2)
+
+- Choose your speakers or headphones in Playback settings on Windows.
+
 ## [0.4.1](https://github.com/Leine97/Sonora/releases/tag/v0.4.1)
 
 - The German navigation and search field now use “Serien” for series.
