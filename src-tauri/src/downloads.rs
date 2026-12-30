@@ -35,6 +35,8 @@ pub(super) async fn local(state: &Backend, path: &str, headers: &HeaderMap) -> O
     let mime = fs::read_to_string(target.with_extension("mime"))
         .await
         .ok()?;
+    r.headers_mut()
+        .insert("access-control-allow-origin", "*".parse().ok()?);
     r.headers_mut().insert("content-type", mime.parse().ok()?);
     r.headers_mut()
         .insert("cache-control", "private, no-store".parse().ok()?);
@@ -91,6 +93,7 @@ pub(super) async fn download(
     scope: String,
     path: String,
     progress: tauri::ipc::Channel<Value>,
+    budget: Option<u64>,
 ) -> Result<u64> {
     let generation = CANCEL.load(Ordering::SeqCst);
     let _guard = state.transfer.lock().await;
@@ -121,6 +124,9 @@ pub(super) async fn download(
         return Err(format!("Download refused ({})", response.status()));
     }
     let total = response.content_length();
+    if budget.zip(total).is_some_and(|(limit, n)| n > limit) {
+        return Err("Download limit reached".into());
+    }
     let mime = response
         .headers()
         .get("content-type")
@@ -170,6 +176,9 @@ pub(super) async fn download(
             let Some(bytes) = chunk else { break };
             if cover && received + bytes.len() as u64 > 12 * 1024 * 1024 {
                 return Err("Cover image too large".into());
+            }
+            if budget.is_some_and(|limit| received + bytes.len() as u64 > limit) {
+                return Err("Download limit reached".into());
             }
             output.write_all(&bytes).await.map_err(|e| e.to_string())?;
             received += bytes.len() as u64;

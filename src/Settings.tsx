@@ -1,3 +1,4 @@
+import { ListeningSettings, DownloadSettings } from "./ListeningViews";
 import { OutputSetting } from "./OutputSetting";
 import { UpdateSettings } from "./Updates";
 import { compact } from "./android";
@@ -139,6 +140,7 @@ export function Settings({
                 </label>
               ))}
             </div>
+            <ListeningSettings />
           </section>
           {!mobile && (
             <section>
@@ -173,7 +175,10 @@ export function Settings({
               </button>
             </h2>
             {downloads.enabled ? (
-              <AutoDownload />
+              <>
+                <AutoDownload />
+                <DownloadSettings />
+              </>
             ) : (
               <p>
                 {c.offline

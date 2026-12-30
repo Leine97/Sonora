@@ -16,6 +16,10 @@ node tests/layout.mjs
 node tests/account-layout.mjs
 node tests/updates.mjs
 node tests/favorites.mjs
+node tests/listening.mjs
+node tests/mobile.mjs
+node tests/android-resume.mjs
+node tests/output.mjs
 npm test
 ```
 

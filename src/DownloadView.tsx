@@ -136,6 +136,7 @@ export function DownloadView({ open }: { open: (book: Book) => void }) {
         {tr("Downloads")} <sub>{bytes(d.used)}</sub>
       </h1>
       {d.error && <p className="warning">{tr(d.error)}</p>}
+      {d.waiting && <p>{tr(d.waiting)}</p>}
       {job && (
         <section className="transfer">
           <div className="operation">
@@ -145,6 +146,9 @@ export function DownloadView({ open }: { open: (book: Book) => void }) {
               {tr("Cancel all")}
             </button>
           </div>
+          <button className="secondary" onClick={() => d.pause(!d.paused)}>
+            {tr(d.paused ? "Resume downloads" : "Pause after current file")}
+          </button>
           <progress
             max={d.current.total || 1}
             value={d.current.total ? d.current.received : undefined}
@@ -200,6 +204,13 @@ export function DownloadView({ open }: { open: (book: Book) => void }) {
                   {book.author} · {tr(d.status(book) || "Waiting")} ·{" "}
                   {bytes(sizes.reduce((a, b) => a + b, 0))}
                 </p>
+                <button className="pin-download" onClick={() => d.pin(book)}>
+                  {tr(
+                    d.saved.get(book.key)?.pinned
+                      ? "Unpin download"
+                      : "Pin download",
+                  )}
+                </button>
               </strong>
               {remove !== book.key &&
                 d.enabled &&

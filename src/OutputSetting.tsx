@@ -5,7 +5,8 @@ import { tr } from "./i18n";
 type Output = { id: string; label: string };
 const key = "mediaOutput";
 const system = { id: "", label: "" };
-const players = new Set<HTMLMediaElement>();
+type Sink = { sinkId?: string; setSinkId?: (id: string) => Promise<void> };
+const players = new Set<Sink>();
 const devices = navigator.mediaDevices;
 function saved(): Output {
   try {
@@ -22,7 +23,7 @@ let hidden = false;
 let generation = 0;
 const changes = new EventTarget();
 
-async function route(el: HTMLMediaElement) {
+async function route(el: Sink) {
   const id = current.id;
   if (!el.setSinkId) return;
   try {
@@ -38,7 +39,7 @@ async function route(el: HTMLMediaElement) {
     await route(el);
 }
 
-export function connectOutput(el: HTMLMediaElement) {
+export function connectOutput(el: Sink) {
   players.add(el);
   return {
     ready: current.id ? route(el) : Promise.resolve(),

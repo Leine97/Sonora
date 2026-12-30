@@ -1,3 +1,4 @@
+import { options, read, rewind, atNight, type Point } from "./listening";
 import { connectOutput } from "./OutputSetting";
 import { android, AndroidAudio } from "./android";
 import { downloads as cache } from "./downloads";
@@ -30,7 +31,41 @@ type Session = {
   chapters: Chapter[];
 };
 const audio = android ? new AndroidAudio() : new Audio();
-if (audio instanceof HTMLMediaElement) connectOutput(audio);
+if (audio instanceof HTMLMediaElement) {
+  audio.crossOrigin = "anonymous";
+  connectOutput(audio);
+}
+let effects:
+  { ctx: AudioContext; gain: GainNode; filter: BiquadFilterNode } | undefined;
+function enhance(el: HTMLMediaElement) {
+  if (!effects && (options.boost || options.clarity)) {
+    const ctx = new AudioContext(),
+      gain = ctx.createGain(),
+      filter = ctx.createBiquadFilter();
+    filter.type = "peaking";
+    filter.frequency.value = 2500;
+    filter.Q.value = 0.8;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -4;
+    limiter.knee.value = 2;
+    limiter.ratio.value = 15;
+    ctx
+      .createMediaElementSource(el)
+      .connect(filter)
+      .connect(gain)
+      .connect(limiter)
+      .connect(ctx.destination);
+    effects = { ctx, gain, filter };
+    connectOutput(
+      ctx as AudioContext & { setSinkId?: (s: string) => Promise<void> },
+    );
+  }
+  if (effects) {
+    effects.gain.gain.value = 10 ** (options.boost / 20);
+    effects.filter.gain.value = options.clarity ? 4 : 0;
+    void effects.ctx.resume();
+  }
+}
 export const prefs = (key: string, fallback: number) =>
   Number(localStorage.getItem(key) ?? fallback);
 class Player {
@@ -53,6 +88,88 @@ class Player {
   warn = (_message: string) => {};
   progress = (_book: Book, _p: Progress) => {};
   resume = (_book: Book) => 0;
+  scope = "preview";
+  nextVolume = (_b: Book): Book | undefined => undefined;
+  queueKey = "";
+  offlineKeys?: Set<string>;
+  saveQueue() {
+    if (!this.queueKey) return;
+    const ids = this.queue.map((x) => x.key);
+    // Keep unavailable volumes in their original slots when editing offline.
+    if (this.offlineKeys) {
+      read<string[]>(this.queueKey, []).forEach((id, i) => {
+        if (!this.offlineKeys!.has(id)) ids.splice(i, 0, id);
+      });
+    }
+    localStorage.setItem(this.queueKey, JSON.stringify(ids));
+  }
+  get pointsKey() {
+    return "points:" + this.scope + ":" + this.book?.key;
+  }
+  get points() {
+    return read<Point[]>(this.pointsKey, []);
+  }
+  private lastSeek = 0;
+  checkpoint(reason: string, time = this.time) {
+    if (!this.book || !this.session || time < 0) return;
+    const now = Date.now();
+    if (reason === "Seek") {
+      const fast = now - this.lastSeek < 1200;
+      this.lastSeek = now;
+      if (fast) return;
+    }
+    const list = this.points;
+    if (list[0]?.reason === reason && Math.abs(list[0].time - time) < 1) return;
+    list.unshift({
+      time,
+      reason,
+      at: now,
+      chapter: this.chapters[this.chapter]?.title || "",
+    });
+    localStorage.setItem(this.pointsKey, JSON.stringify(list.slice(0, 60)));
+  }
+  private slept = 0;
+  private armNight() {
+    if (!this.sleep && !this.chapterEnd && atNight(new Date().getHours()))
+      this.timer(options.timer);
+  }
+  timer(minutes: number, chapters = 0) {
+    if (minutes || chapters) this.checkpoint("Timer started");
+    this.chapterEnd = chapters
+      ? this.chapters[this.chapter + chapters - 1]?.end || this.duration
+      : 0;
+    this.sleep = minutes ? Date.now() + Math.round(minutes * 60000) : 0;
+    this.slept = 0;
+    this.fade();
+    this.updateTimer();
+    this.update();
+  }
+  private expire() {
+    this.checkpoint("Timer ended");
+    this.sleep = this.chapterEnd = 0;
+    this.slept = Date.now();
+    audio.pause();
+    this.fade();
+    this.update();
+  }
+  private fade() {
+    if (android) return;
+    const remaining = this.sleep
+      ? (this.sleep - Date.now()) / 1000
+      : this.chapterEnd
+        ? (this.chapterEnd - this.time) / this.speed
+        : Infinity;
+    audio.volume =
+      this.volume *
+      (options.fade ? Math.min(1, Math.max(0, remaining / options.fade)) : 1);
+  }
+  configure() {
+    localStorage.setItem("listening", JSON.stringify(options));
+    if (audio instanceof AndroidAudio) audio.settings();
+    else enhance(audio);
+    this.fade();
+    this.update();
+  }
   private ahead = "";
   prefetch() {
     const b = this.book;
@@ -69,11 +186,17 @@ class Player {
             });
         })
         .catch(() => this.warn("Could not preload this title."));
-    const next = this.queue[0];
+    const next =
+      this.queue[0] ?? (options.autoNext ? this.nextVolume(b) : undefined);
     if (next && cache.queueNext)
       void ensureDetails(next)
         .then(() => {
-          if (cache.enabled && cache.queueNext && this.queue[0] === next)
+          if (
+            cache.enabled &&
+            cache.queueNext &&
+            (this.queue[0] ??
+              (options.autoNext ? this.nextVolume(b) : undefined)) === next
+          )
             cache.enqueue(next, this.resume(next), "five", true);
         })
         .catch(() => this.warn("Could not preload the next title."));
@@ -105,7 +228,13 @@ class Player {
       };
       audio.onNativeSeek = () => {
         const before = this.time;
-        if (audio instanceof AndroidAudio) audio.ontimeupdate();
+        if (audio instanceof AndroidAudio) {
+          const offset =
+            this.session?.audioTracks[this.track]?.startOffset || 0;
+          if (!this.busy && Math.abs(audio.currentTime + offset - before) > 1)
+            this.checkpoint("Seek", before);
+          audio.ontimeupdate();
+        }
         if (
           audio.paused &&
           !this.busy &&
@@ -124,10 +253,9 @@ class Player {
         this.update();
         this.warn("Android playback is unavailable. Tap Play to retry.");
       };
-      audio.onSleep = () => {
-        this.sleep = this.chapterEnd = 0;
-        this.update();
-      };
+      audio.onSleep = () => this.expire();
+      audio.onExtend = () => this.timer(options.timer);
+      audio.onResume = () => this.beforeResume();
     }
     audio.onplaying = () => {
       this.pausedAt = 0;
@@ -137,6 +265,11 @@ class Player {
       this.update();
     };
     audio.onpause = () => {
+      if (this.playing && !this.busy && !audio.ended && this.session) {
+        this.pausedAt = Date.now();
+        this.checkpoint("Paused");
+        localStorage.setItem(this.pointsKey + ":pause", String(this.pausedAt));
+      }
       if (audio instanceof AndroidAudio && this.session && this.track >= 0) {
         if (this.playing) this.dirty = true;
         this.pausedAt = Date.now();
@@ -162,6 +295,7 @@ class Player {
           this.queue[0]?.key,
           cache.mode,
           cache.queueNext,
+          options.autoNext,
         ].join(":");
         if (step !== this.ahead) {
           this.ahead = step;
@@ -170,8 +304,7 @@ class Player {
       }
       if (this.chapterEnd && this.time >= this.chapterEnd) {
         this.stopAtBoundary = audio.ended;
-        this.chapterEnd = 0;
-        audio.pause();
+        this.expire();
       }
       this.update();
     };
@@ -183,7 +316,7 @@ class Player {
         (this.chapterEnd && this.chapterEnd <= this.time + 0.2)
       ) {
         this.stopAtBoundary = false;
-        this.chapterEnd = 0;
+        if (this.chapterEnd) this.expire();
         if (next) this.seek(next.startOffset, false);
         else {
           this.time = this.duration;
@@ -200,7 +333,10 @@ class Player {
       this.time = this.duration;
       this.dirty = true;
       this.sync();
+      const volume =
+        options.autoNext && this.book ? this.nextVolume(this.book) : undefined;
       if (this.queue.length) this.next();
+      else if (volume) void this.start(volume);
       else {
         this.playing = false;
         this.update();
@@ -235,11 +371,9 @@ class Player {
         );
     };
     setInterval(() => {
-      if (this.sleep) {
-        if (Date.now() >= this.sleep) {
-          this.sleep = 0;
-          audio.pause();
-        }
+      if (this.sleep || this.chapterEnd) {
+        this.fade();
+        if (this.sleep && Date.now() >= this.sleep) this.expire();
         this.update();
       }
     }, 1000);
@@ -347,6 +481,11 @@ class Player {
     return this.pending;
   }
   async stop() {
+    if (this.book && this.session && this.time < this.duration - 0.05) {
+      this.checkpoint("Stopped");
+      if (this.playing)
+        localStorage.setItem(this.pointsKey + ":pause", String(Date.now()));
+    }
     this.generation++;
     this.ahead = "";
     audio.pause();
@@ -498,7 +637,21 @@ class Player {
           album: "Sonora",
           artwork: b.cover ? [{ src: b.cover }] : [],
         });
-      this.seek(at ?? s.currentTime ?? 0, autoplay);
+      let start = at ?? s.currentTime ?? 0;
+      if (!renew && at == null && autoplay && options.rewind) {
+        const paused = Number(localStorage.getItem(this.pointsKey + ":pause"));
+        const delta = paused ? rewind(Date.now() - paused) : 0;
+        if (
+          delta &&
+          start > 0 &&
+          (s.id !== "offline" || cache.available(b, Math.max(0, start - delta)))
+        ) {
+          this.checkpoint("Before rewind", start);
+          start = Math.max(0, start - delta);
+        }
+      }
+      if (autoplay && !renew) this.armNight();
+      this.seek(start, autoplay, false);
     } catch (e) {
       if (token === this.generation) {
         this.warn(String(e));
@@ -511,7 +664,7 @@ class Player {
       }
     }
   }
-  async seek(pos: number, play = !audio.paused) {
+  async seek(pos: number, play = !audio.paused, remember = true) {
     const s = this.session;
     if (!s) return;
     const target = Math.max(
@@ -529,6 +682,9 @@ class Player {
       this.warn("This section has not been downloaded yet.");
       return;
     }
+    if (remember && !this.busy && Math.abs(this.time - target) > 1)
+      this.checkpoint("Seek");
+    this.pausedAt = 0;
     this.time = target;
     const index = Math.max(
       0,
@@ -603,16 +759,37 @@ class Player {
       this.sync();
     }
   }
+  private beforeResume() {
+    const elapsed = Date.now() - this.pausedAt;
+    const delta = this.pausedAt ? rewind(elapsed) : 0;
+    if (this.slept && options.extend && Date.now() - this.slept < 90000)
+      this.timer(options.timer);
+    this.slept = 0;
+    if (
+      delta &&
+      this.session &&
+      (this.session.id !== "offline" ||
+        cache.available(this.book!, Math.max(0, this.time - delta)))
+    ) {
+      this.checkpoint("Before rewind");
+      this.pausedAt = 0;
+      void this.seek(Math.max(0, this.time - delta), false, false);
+    }
+  }
   play() {
     if (android && this.busy) return;
+    if (audio instanceof HTMLMediaElement) enhance(audio);
+    const reconnect =
+      this.interrupted ||
+      !!(this.pausedAt && Date.now() - this.pausedAt >= 5 * 60000);
+    this.beforeResume();
     if (
       android &&
       this.session &&
       this.book &&
       !this.book.sample &&
       this.session.id !== "offline" &&
-      (this.interrupted ||
-        (this.pausedAt && Date.now() - this.pausedAt >= 5 * 60_000)) &&
+      reconnect &&
       (this.transcoding || !cache.available(this.book, this.time))
     ) {
       void this.start(this.book, this.time, this.transcoding, true);
@@ -646,7 +823,11 @@ class Player {
   advance() {
     const c = this.chapters[this.chapter + 1];
     if (c) this.seek(c.start);
-    else this.next();
+    else if (this.queue.length) this.next();
+    else if (options.autoNext && this.book) {
+      const next = this.nextVolume(this.book);
+      if (next) void this.start(next);
+    }
   }
   async next(index = 0) {
     if (this.busy || !this.queue[index]) return;
@@ -664,6 +845,7 @@ class Player {
       queue.splice(index, 0, book);
       this.update();
     }
+    if (this.queue === queue) this.saveQueue();
   }
   private lastVolume = prefs("lastVolume", 0.85);
   toggleMute() {

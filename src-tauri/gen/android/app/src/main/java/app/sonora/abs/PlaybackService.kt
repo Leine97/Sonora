@@ -1,5 +1,11 @@
 package app.sonora.abs
 
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.media.audiofx.LoudnessEnhancer
+import android.media.audiofx.Equalizer
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
@@ -69,13 +75,80 @@ class PlaybackService: MediaSessionService() {
         override fun isCommandAvailable(command: Int) = availableCommands.contains(command)
     }
 
+    private var baseVolume=1f
+    private var fade=0L
+    private var extension=30L
+    private var shake=false
+    private var sensing=false
+    private var lastShake=0L
+    private var boost=0
+    private var clarity=false
+    private var gain:LoudnessEnhancer?=null
+    private var eq:Equalizer?=null
+    private val sensors by lazy { getSystemService(SensorManager::class.java) }
+    private val motion=object:SensorEventListener{
+        override fun onAccuracyChanged(sensor:Sensor?,accuracy:Int){}
+        override fun onSensorChanged(e:SensorEvent){
+            val now=System.currentTimeMillis()
+            if(player.isPlaying && (deadline>0 || boundary>0) && now-lastShake>3000 && e.values.take(3).sumOf{(it*it).toDouble()}>550){
+                lastShake=now
+                deadline=now+extension*60000L
+                boundary=0
+                notifyWeb("extend")
+            }
+        }
+    }
+    private fun listenForShake(){
+        val needed=shake && player.isPlaying && (deadline>0 || boundary>0)
+        if(needed==sensing)return
+        sensing=needed
+        if(needed)sensors.registerListener(motion,sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER),SensorManager.SENSOR_DELAY_NORMAL)
+        else sensors.unregisterListener(motion)
+    }
+    private fun effects(id:Int){
+        gain?.release();eq?.release();gain=null;eq=null
+        if(id<=0)return
+        if(boost>0)runCatching {
+            gain=LoudnessEnhancer(id)
+            gain?.setTargetGain(boost*100)
+            gain?.enabled=true
+        }
+        if(clarity)runCatching {
+            val filter=Equalizer(0,id)
+            eq=filter
+            for(band in 0 until filter.numberOfBands.toInt()){
+                val f=filter.getCenterFreq(band.toShort())
+                if(f in 900000..4500000) filter.setBandLevel(band.toShort(),minOf(400,filter.bandLevelRange[1].toInt()).toShort())
+            }
+            filter.enabled=true
+        }
+    }
+    private fun preferences(cmd:JSONObject){
+        fade=cmd.optLong("fade")*1000
+        shake=cmd.optBoolean("shake")
+        extension=cmd.optLong("minutes",30).coerceIn(1,240)
+        val level=cmd.optInt("boost").coerceIn(0,9)
+        val voice=cmd.optBoolean("clarity")
+        if(level!=boost||voice!=clarity){
+            boost=level;clarity=voice;effects(player.audioSessionId)
+        }
+    }
     private val tick=object:Runnable{
         override fun run(){
+            listenForShake()
             if(player.isPlaying){
+                val remaining=when{
+                    deadline>0 -> deadline-System.currentTimeMillis()
+                    boundary>0 -> ((boundary-player.currentPosition)/player.playbackParameters.speed).toLong()
+                    else -> Long.MAX_VALUE
+                }
+                val level=if(fade>0)baseVolume*(remaining.toFloat()/fade).coerceIn(0f,1f) else baseVolume
+                if(player.volume!=level)player.volume=level
                 if((deadline>0 && System.currentTimeMillis()>=deadline)||(boundary>0 && player.currentPosition>=boundary)){
                     deadline=0
                     boundary=0
                     player.pause()
+                    player.volume=baseVolume
                     notifyWeb("sleep")
                 }
                 notifyWeb("time")
@@ -100,6 +173,7 @@ class PlaybackService: MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         player.addListener(object:Player.Listener{
+            override fun onAudioSessionIdChanged(audioSessionId:Int){effects(audioSessionId)}
             override fun onIsPlayingChanged(isPlaying:Boolean){
                 if(isPlaying)notifyWeb("playing")
                 else if(player.playbackState!=Player.STATE_ENDED)notifyWeb("pause")
@@ -132,7 +206,7 @@ class PlaybackService: MediaSessionService() {
         val action=cmd.getString("action")
         val key=cmd.getInt("generation")
         if(action!="load" && action!="play" && key!=generation)return
-        if (action == "load" || action == "play" || action == "settings") readSkips(cmd)
+        if (action == "load" || action == "play" || action == "settings") { readSkips(cmd);preferences(cmd);baseVolume=cmd.optDouble("volume",1.0).toFloat() }
         when(action){
             "load", "play"->{
                 if(action=="play" && key==generation && player.currentMediaItem!=null &&
@@ -175,6 +249,8 @@ class PlaybackService: MediaSessionService() {
     override fun onDestroy(){
         handler.removeCallbacksAndMessages(null)
         instance=null
+        sensors.unregisterListener(motion)
+        effects(0)
         session.release()
         player.release()
         super.onDestroy()

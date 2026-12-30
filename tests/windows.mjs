@@ -11,6 +11,7 @@ const audio = readFileSync("public/0.mp3");
 const logs = [];
 const uploaded = new Map();
 let loseResponse = true;
+let holdCatalog = false;
 let remoteOne = {
   id: "mp_one",
   libraryItemId: "li_0",
@@ -202,6 +203,13 @@ const server = createServer(async (req, res) => {
     }
     return reply({ results });
   }
+  if (path === "/api/me/listening-stats")
+    return reply({
+      totalTime: 7200,
+      items: { li_0: { timeListening: 7200, mediaMetadata: { title: "One" } } },
+      days: {},
+    });
+  if (path === "/api/me/item/li_0/bookmark") return reply(JSON.parse(data));
   if (path === "/api/me")
     return reply({
       username: "Test",
@@ -240,6 +248,7 @@ const server = createServer(async (req, res) => {
     });
   }
   if (path.endsWith("/items")) {
+    if (holdCatalog) await delay(4000);
     const list = path.includes("podlib") ? [podcast] : items;
     return reply({
       total: list.length,
@@ -400,6 +409,12 @@ try {
     page.getByRole("menuitem", { name, exact: true }).click();
   await second.click({ button: "right" });
   await menuClick("Remove from In Progress");
+  await click("Undo");
+  await second.waitFor();
+  assert.equal(secondProgress.currentTime, 12);
+  assert.equal(secondProgress.hideFromContinueListening, false);
+  await second.click({ button: "right" });
+  await menuClick("Remove from In Progress");
   await second.waitFor({ state: "detached" });
   assert.equal(secondProgress.currentTime, 12);
   assert(secondProgress.hideFromContinueListening);
@@ -408,6 +423,9 @@ try {
     () => !document.querySelector('[aria-label="Refresh library"]').disabled,
   );
   assert.equal(await second.count(), 0);
+  await click("Statistics");
+  await page.locator(".stats .rank").getByText("One").waitFor();
+  assert.equal(await page.locator(".stats .rank b").textContent(), "2h 0m");
   await click("History");
   const historyTwo = page.locator(".card").filter({ hasText: "Two" });
   await historyTwo.click({ button: "right" });
@@ -430,6 +448,28 @@ try {
   console.log(
     "Hide, refresh, preserved position, cancel, finish and clear progress passed",
   );
+  // A slow first catalog request must not block a returning user.
+  await delay(150);
+  holdCatalog = true;
+  remoteOne = { ...remoteOne, currentTime: 17, lastUpdate: Date.now() };
+  const restarted = performance.now();
+  await page.reload();
+  await page.locator("main .hero").waitFor({ timeout: 3000 });
+  assert(await page.locator("header .spin").count());
+  const pct = await page
+    .locator("main .hero .meter i")
+    .evaluate((el) => parseFloat(el.style.width));
+  assert(Math.abs(pct - 1700 / remoteOne.duration) < 0.1);
+  console.log(
+    "Warm shelf with updated progress while catalog delayed 4 seconds",
+    Math.round(performance.now() - restarted),
+    "ms",
+  );
+  holdCatalog = false;
+  remoteOne = { ...remoteOne, currentTime: 3 };
+  await page
+    .locator("header .spin")
+    .waitFor({ state: "detached", timeout: 6500 });
   const start = performance.now();
   await page.locator("nav select").selectOption("large");
   await page
@@ -621,6 +661,12 @@ try {
   );
   await delay(1100);
   await page.locator("footer .round").click();
+  await button("Bookmarks");
+  await page.getByPlaceholder("Bookmark name").fill("Offline place");
+  await page.locator("aside .primary").click();
+  await page.locator("aside").getByText("Offline place").waitFor();
+  await button("Close");
+  assert(!logs.some((l) => l.path.endsWith("/bookmark")));
   const queuedCount = () =>
     Object.keys(localStorage).filter((k) => k.includes(":listening:")).length;
   await page.waitForFunction(queuedCount);
@@ -649,6 +695,14 @@ try {
   );
   assert.equal(uploaded.size, 2);
   assert(remoteOne.currentTime > 34);
+  assert(
+    logs.some(
+      (l) =>
+        l.path === "/api/me/item/li_0/bookmark" &&
+        l.body?.title === "Offline place",
+    ),
+  );
+  console.log("Offline bookmark synced on reconnect");
   assert(
     logs.filter((l) => l.path === "/api/session/local-all" && l.authorized)
       .length >= 2,

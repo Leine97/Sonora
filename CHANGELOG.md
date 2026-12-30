@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.0](https://github.com/Leine97/Sonora/releases/tag/v0.5.0)
+
+- Resume with optional smart rewind, position history and a saved queue.
+- Continue a series, see estimated finish times and switch to chapter progress.
+- Search and edit bookmarks offline, undo recent changes and see Audiobookshelf listening statistics.
+- Set bedtime timers, fade out playback and adjust speech clarity or volume.
+- Prepare downloads for a trip, pin books and set storage and cleanup rules.
+- Control playback from the Windows taskbar.
+- Show saved titles with fresh progress while the library refreshes. Retry a slow first load after four seconds.
+
 ## [0.4.2](https://github.com/Leine97/Sonora/releases/tag/v0.4.2)
 
 - Choose your speakers or headphones in Playback settings on Windows.

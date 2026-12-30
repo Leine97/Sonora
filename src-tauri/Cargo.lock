@@ -3185,7 +3185,7 @@ dependencies = [
 
 [[package]]
 name = "sonora"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "axum",
  "libc",
@@ -3201,6 +3201,7 @@ dependencies = [
  "tokio",
  "tower-http",
  "uuid",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

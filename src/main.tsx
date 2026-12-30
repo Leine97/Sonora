@@ -66,6 +66,18 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./listening.css";
+import { ChartColumn, Pencil } from "lucide-react";
+import { group } from "./library";
+import { Bookmarks, options, restoreQueue, seriesNext } from "./listening";
+import {
+  Sleep,
+  Positions,
+  Travel,
+  SeriesOverview,
+  Statistics,
+  finish,
+} from "./ListeningViews";
 import mobileStyles from "./mobile.css?inline";
 import { android, compact as phoneLayout } from "./android";
 import { Menu, Ellipsis, ChevronUp } from "lucide-react";
@@ -78,12 +90,14 @@ if (android || !isTauri()) {
 
 declare global {
   interface Window {
+    sonoraTransport?: (id: number) => void;
     sonoraBack?: () => boolean;
   }
 }
 import {
   api,
   library,
+  forgetCatalogs,
   ensureDetails,
   loadLists,
   sampleConnection,
@@ -198,7 +212,9 @@ function Artwork({ book, close }: { book: Book; close?: () => void }) {
       )}
       <div>
         <strong>{book.title}</strong>
-        <p>{book.author}</p>
+        <p>
+          {book.author} · {finish(p.duration - p.time)}
+        </p>
       </div>
     </div>
   );
@@ -233,7 +249,7 @@ function App() {
         password,
         remember,
       });
-      if (c) await enter(c);
+      if (c) await enter({ ...c, remember });
     } catch (e) {
       if (
         !server &&
@@ -354,10 +370,13 @@ function App() {
           signingOut.current = true;
           await p.stop();
           p.queue = [];
+          p.queueKey = "";
+          p.offlineKeys = undefined;
           p.sleep = 0;
           if (connection.media) {
             await cache.cancel();
             await invoke("disconnect");
+            await forgetCatalogs(connection).catch(() => {});
             cache.saved.clear();
             cache.c = undefined;
           }
@@ -477,6 +496,7 @@ const nav = {
   Genres: Tags,
   Favorites: Heart,
   History: History,
+  Statistics: ChartColumn,
   Bookmarks: Bookmark,
 };
 function Shell({
@@ -588,8 +608,35 @@ function Shell({
   );
   const [data, setData] = useState<Library>(),
     [loading, load] = useState(false),
+    [slow, setSlow] = useState(false),
     [error, warn] = useState(""),
-    [notice, tell] = useState("");
+    [notice, message] = useState("");
+  const [undo, setUndo] = useState<(() => void) | undefined>();
+  function tell(text: string, action?: () => void) {
+    message(text);
+    setUndo(() => action);
+  }
+  const bookmarks = useMemo(() => new Bookmarks(c), [c]);
+  const [editingBook, setEditingBook] = useState<Book>();
+  const [editing, editMark] = useState<number>();
+  const [markQuery, findMark] = useState("");
+  useEffect(() => {
+    if (!isTauri() || android || (!data && !p.book)) return;
+    window.sonoraTransport = (id) => {
+      if (!p.book || p.busy) return;
+      if (id === 502) p.toggle();
+      if (id === 501) p.seek(p.time - p.back);
+      if (id === 503) p.seek(p.time + p.forward);
+    };
+    void invoke("thumbnail", {
+      active: !!p.book && !p.busy,
+      playing: p.playing,
+      german: german(),
+    }).catch(() => {});
+    return () => {
+      delete window.sonoraTransport;
+    };
+  }, [!!data, p.book, p.playing, p.busy, german()]);
   const [history, path] = useState<View[]>([
       { name: c.offline ? "Downloads" : "Home" },
     ]),
@@ -620,7 +667,26 @@ function Shell({
   const refresh = async () => {
     if (!lib) return;
     const token = ++version.current;
+    p.scope = c.scope || "preview";
+    const lastLibrary = "last-library:" + p.scope;
+    if (!c.offline) localStorage.setItem(lastLibrary, lib.id);
+    const queueKey =
+      "queue:" +
+      p.scope +
+      ":" +
+      (c.offline
+        ? localStorage.getItem(lastLibrary) || localStorage.library
+        : lib.id);
+    if (p.queueKey !== queueKey) {
+      p.queueKey = queueKey;
+      p.offlineKeys = undefined;
+      p.queue = [];
+    }
     load(true);
+    setSlow(false);
+    const slowTimer = setTimeout(() => {
+      if (token === version.current) setSlow(true);
+    }, 4000);
     warn("");
     try {
       const saved = [...cache.saved.values()].filter((r) =>
@@ -634,7 +700,11 @@ function Shell({
             all: offlineBooks,
             marks: [],
             groups: {
-              Series: [],
+              Series: group(
+                offlineBooks,
+                (x) => x.series.map((s) => s.name),
+                true,
+              ),
               Authors: [],
               Genres: [],
               Collections: [],
@@ -650,27 +720,53 @@ function Shell({
         : await library(
             c,
             lib.id,
-            (partial) => {
-              if (token === version.current && !data) setData(partial);
+            (partial, cached) => {
+              if (token !== version.current || data) return;
+              bookmarks.merge(partial);
+              if (cached) {
+                p.offlineKeys = undefined;
+                p.queue = restoreQueue(queueKey, partial);
+              }
+              setData(partial);
             },
             () => token === version.current,
           );
 
       if (token === version.current) {
+        bookmarks.merge(d);
+        void bookmarks
+          .sync(d, () => token === version.current)
+          .catch(() => {
+            if (token === version.current)
+              tell("Bookmarks saved locally. Refresh to retry.");
+          });
         setData(d);
         if (!c.offline && c.media)
           void cache
             .reconcile(d.all, d.progress)
             .then(() => {
-              if (version.current === token) render((n) => n + 1);
+              if (version.current === token) {
+                render((n) => n + 1);
+                void cache
+                  .cleanup(() => p.book?.key)
+                  .catch((e) => warn(String(e)));
+              }
             })
             .catch((e) => warn(String(e)));
+        p.offlineKeys = c.offline
+          ? new Set(d.all.map((b) => b.key))
+          : undefined;
+        p.queue = restoreQueue(queueKey, d);
         syncFavorites(d, token);
       }
     } catch (e) {
       if (token === version.current) warn(String(e));
     } finally {
-      if (token === version.current) load(false);
+      clearTimeout(slowTimer);
+      if (token === version.current) {
+        load(false);
+        setSlow(false);
+      }
     }
   };
   useEffect(() => {
@@ -691,14 +787,15 @@ function Shell({
   }, [lib]);
   useEffect(() => {
     if (notice) {
-      const t = setTimeout(() => tell(""), 2600);
+      const t = setTimeout(() => tell(""), undo ? 8000 : 2600);
       return () => clearTimeout(t);
     }
-  }, [notice]);
+  }, [notice, undo]);
   const draw = () => render((x) => x + 1);
   cache.warn = warn;
   cache.update = draw;
   p.update = draw;
+  p.nextVolume = (b) => seriesNext(data, b);
   p.warn = warn;
   p.progress = (b, v) => {
     if (data) {
@@ -814,6 +911,7 @@ function Shell({
   }
   const drawer = (s: string) => {
     if (!phoneLayout()) expand(false);
+    editMark(undefined);
     note("");
     show(panel === s ? "" : s);
   };
@@ -909,6 +1007,7 @@ function Shell({
   const add = (...items: Book[]) => {
     const books = items.filter(playable);
     p.queue.push(...books);
+    p.saveQueue();
     tell(
       german()
         ? books.length + " Titel zur Warteschlange hinzugefügt"
@@ -920,6 +1019,7 @@ function Shell({
     const books = items.filter(playable);
     if (books.length) {
       p.queue = books.slice(1);
+      p.saveQueue();
       p.start(books[0]);
     }
   };
@@ -941,6 +1041,7 @@ function Shell({
       }
       const path = "me/progress/" + x.id + (x.episode ? "/" + x.episode : "");
       const previous = prog(x);
+      const token = version.current;
       if (c.media) {
         if (action === "finish") {
           await api(path, "PATCH", {
@@ -982,6 +1083,47 @@ function Shell({
           : action === "finish"
             ? "Marked as listened"
             : "Progress reset",
+        async () => {
+          if (
+            token !== version.current ||
+            data.progress[x.key] !== updated ||
+            edits.current.has(x.key)
+          )
+            return;
+          edits.current.add(x.key);
+          try {
+            const prior = previous && {
+              ...previous,
+              id: action === "reset" ? undefined : previous.id,
+              lastUpdate: Date.now(),
+            };
+            if (c.media) {
+              if (prior)
+                await api(path, "PATCH", {
+                  currentTime: prior.currentTime,
+                  duration: x.duration,
+                  progress: prior.currentTime / (x.duration || 1),
+                  isFinished: prior.isFinished,
+                  hideFromContinueListening: !!prior.hideFromContinueListening,
+                });
+              else {
+                const id = (await api(path))?.id;
+                if (id && token === version.current)
+                  await api("me/progress/" + id, "DELETE");
+              }
+            }
+            if (token !== version.current || data.progress[x.key] !== updated)
+              return;
+            if (prior) data.progress[x.key] = prior;
+            else delete data.progress[x.key];
+            cache.store(x, prior, false);
+            draw();
+          } catch (e) {
+            warn(String(e));
+          } finally {
+            edits.current.delete(x.key);
+          }
+        },
       );
     } catch (e) {
       warn(String(e));
@@ -989,34 +1131,49 @@ function Shell({
       edits.current.delete(x.key);
     }
   }
-  async function bookmark(x: Book, time: number, remove = false) {
+  function bookmark(x: Book, time: number, remove = false) {
     if (!data) return;
     const mark = {
       libraryItemId: x.id,
       time: Math.floor(time),
       title: title.trim() || clock(time),
     };
-    try {
-      if (c.media)
-        await api(
-          "me/item/" + x.id + "/bookmark" + (remove ? "/" + mark.time : ""),
-          remove ? "DELETE" : "POST",
-          remove ? null : { time: mark.time, title: mark.title },
-        );
-      data.marks = data.marks.filter(
-        (m) => m.libraryItemId !== x.id || m.time !== mark.time,
-      );
-      if (!remove) data.marks.push(mark);
-      note("");
-      draw();
-      tell(remove ? "Bookmark removed" : "Bookmark saved");
-    } catch (e) {
-      warn(String(e));
-    }
+    const old = data.marks.find(
+      (m) => m.libraryItemId === x.id && m.time === mark.time,
+    );
+    const token = version.current;
+    const sync = () =>
+      bookmarks
+        .sync(data, () => version.current === token)
+        .catch(() => tell("Bookmarks saved locally. Refresh to retry."));
+    bookmarks.change(data, mark, remove);
+    note("");
+    editMark(undefined);
+    draw();
+    tell(
+      remove ? "Bookmark removed" : "Bookmark saved",
+      old
+        ? () => {
+            if (version.current !== token) return;
+            bookmarks.change(data, old);
+            draw();
+            void sync();
+          }
+        : undefined,
+    );
+    void sync();
   }
   const marks = (x: Book) =>
     data?.marks
-      .filter((m) => m.libraryItemId === x.id)
+      .filter(
+        (m) =>
+          m.libraryItemId === x.id &&
+          (view !== "Bookmarks" ||
+            panel === "Bookmarks" ||
+            (x.title + " " + m.title + " " + clock(m.time))
+              .toLowerCase()
+              .includes(markQuery.trim().toLowerCase())),
+      )
       .sort((a, b) => a.time - b.time)
       .map((m) => (
         <div className="line" key={m.time}>
@@ -1025,6 +1182,17 @@ function Shell({
             {m.title}
             <time>{clock(m.time)}</time>
           </button>
+          <Icon
+            label={tr("Rename bookmark")}
+            click={() => {
+              editMark(m.time);
+              note(m.title);
+              show("Edit bookmark");
+              setEditingBook(x);
+            }}
+          >
+            <Pencil />
+          </Icon>
           <Icon
             label={tr("Delete bookmark")}
             click={() => bookmark(x, m.time, true)}
@@ -1187,6 +1355,10 @@ function Shell({
     );
   }
   function card(x: Book, i: number) {
+    const number =
+      view === "Series"
+        ? x.series.find((s) => s.name === g?.name)?.sequence
+        : undefined;
     return (
       <div
         onContextMenu={(e) => context(e, x)}
@@ -1197,7 +1369,10 @@ function Shell({
           <Cover b={x} badge />
           <div className="meta">
             <strong>{x.title}</strong>
-            <span>{x.author}</span>
+            <span>
+              {number && (german() ? "Band " : "Vol. ") + number + " · "}
+              {x.author}
+            </span>
           </div>
         </button>
         {!x.episodes && (
@@ -1257,7 +1432,11 @@ function Shell({
         className="row"
         key={x.key + ":" + i}
       >
-        <span>{i + 1}</span>
+        <span>
+          {(view === "Series" &&
+            x.series.find((s) => s.name === g?.name)?.sequence) ||
+            i + 1}
+        </span>
         <button className="item" onClick={() => open(x)}>
           <Cover b={x} />
           <div className="meta">
@@ -1354,7 +1533,9 @@ function Shell({
                     ? tr("Finished")
                     : lengthOf((x.duration - pos(x)) / p.speed) +
                       " " +
-                      tr("left")}
+                      tr("left") +
+                      " · " +
+                      finish(x.duration - pos(x))}
                 </span>
               </div>
               <div className="meter">
@@ -1421,6 +1602,11 @@ function Shell({
         <strong>{x.name}</strong>
         <span>
           {x.books.length} {x.books.length === 1 ? tr("title") : tr("titles")}
+          {view === "Series" &&
+            " · " +
+              x.books.filter(finished).length +
+              " " +
+              tr("Finished").toLowerCase()}
         </span>
       </button>
     );
@@ -1474,15 +1660,33 @@ function Shell({
         />
       );
     if (view === "Server management" && admin) return <Admin c={c} />;
-    if (view === "Downloads" && c.media) return <DownloadView open={open} />;
+    if (view === "Statistics")
+      return (
+        <Statistics c={c} d={data} cover={(b) => <Cover b={b} />} open={open} />
+      );
+    if (view === "Downloads" && c.media)
+      return (
+        <>
+          {data && cache.enabled && <Travel d={data} />}
+          <DownloadView open={open} />
+        </>
+      );
     if (!lib) return <p>{tr("No libraries are available to this account.")}</p>;
     if (!data)
       return (
-        <p>
-          {loading
-            ? tr("Loading your library…")
-            : tr("Could not load this library. Try refreshing.")}
-        </p>
+        <div>
+          <p>
+            {loading
+              ? tr("Loading your library…")
+              : tr("Could not load this library. Try refreshing.")}
+          </p>
+          {(!loading || slow) && (
+            <button className="secondary" onClick={refresh}>
+              <RefreshCw />
+              {tr("Retry loading")}
+            </button>
+          )}
+        </div>
       );
     if (b)
       return (
@@ -1625,6 +1829,18 @@ function Shell({
               )}{" "}
           <sub>{n}</sub>
         </h1>
+        {view === "Bookmarks" && (
+          <input
+            className="mark-search"
+            type="search"
+            placeholder={tr("Search bookmarks")}
+            value={markQuery}
+            onChange={(e) => findMark(e.target.value)}
+          />
+        )}
+        {view === "Series" && g && (
+          <SeriesOverview name={g.name} d={data} books={g.books} play={play} />
+        )}
         {g?.description && (
           <p className="description">
             {g.description.replace(/<[^>]*>/g, " ")}
@@ -1706,7 +1922,7 @@ function Shell({
     ));
   }
   function side() {
-    const x = p.book;
+    const x = panel === "Edit bookmark" ? editingBook : p.book;
     return (
       <aside>
         <h2>
@@ -1740,7 +1956,17 @@ function Shell({
               <button
                 className="secondary"
                 onClick={() => {
+                  const old = p.queue;
+                  const k = p.queueKey;
                   p.queue = [];
+                  p.saveQueue();
+                  tell("Queue cleared", () => {
+                    if (k === p.queueKey) {
+                      p.queue = [...old, ...p.queue];
+                      p.saveQueue();
+                      draw();
+                    }
+                  });
                   draw();
                 }}
               >
@@ -1755,12 +1981,14 @@ function Shell({
               >
                 <button disabled={p.busy} onClick={() => p.next(i)}>
                   {item.title}
+                  <time>{clock(pos(item))}</time>
                 </button>
                 <Icon
                   disabled={!i}
                   label={tr("Move up")}
                   click={() => {
                     p.queue.splice(i - 1, 0, ...p.queue.splice(i, 1));
+                    p.saveQueue();
                     draw();
                   }}
                 >
@@ -1770,6 +1998,15 @@ function Shell({
                   label={tr("Remove")}
                   click={() => {
                     p.queue.splice(i, 1);
+                    p.saveQueue();
+                    const k = p.queueKey;
+                    tell("Removed from queue", () => {
+                      if (k === p.queueKey) {
+                        p.queue.splice(i, 0, item);
+                        p.saveQueue();
+                        draw();
+                      }
+                    });
                     draw();
                   }}
                 >
@@ -1782,71 +2019,57 @@ function Shell({
             )}
           </>
         )}
-        {panel === "Chapters" && x && chapters(x, p.chapters)}
-        {panel === "Bookmarks" && x && !x.episode && (
+        {panel === "Chapters" && x && (
           <>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                bookmark(x, p.time);
-              }}
-            >
-              <input
-                placeholder={tr("Bookmark name")}
-                value={title}
-                onChange={(e) => note(e.target.value)}
-              />
-              <button className="primary">
-                <Plus />
-                {tr("Save at")} {clock(p.time)}
+            <div className="listen-row">
+              <button
+                className="secondary"
+                onClick={() => show("Position history")}
+              >
+                <History />
+                {tr("Position history")}
               </button>
-            </form>
-            {marks(x)}
+              <small>{finish(p.duration - p.time)}</small>
+            </div>
+            {chapters(x, p.chapters)}
           </>
         )}
-        {panel === "Sleep timer" && (
-          <>
-            {[5, 10, 15, 20, 30, 45, 60, 90].map((t) => (
-              <div className="line" key={t}>
-                <button
-                  onClick={() => {
-                    p.chapterEnd = 0;
-                    p.sleep = Date.now() + t * 60000;
-                    show("");
-                  }}
-                >
-                  {t} {tr("minutes")}
+        {(panel === "Bookmarks" || panel === "Edit bookmark") &&
+          x &&
+          !x.episode && (
+            <>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  bookmark(x, editing ?? p.time);
+                  if (panel === "Edit bookmark") show("");
+                }}
+              >
+                <input
+                  placeholder={tr("Bookmark name")}
+                  value={title}
+                  onChange={(e) => note(e.target.value)}
+                />
+                <button className="primary">
+                  <Plus />
+                  {tr("Save at")} {clock(editing ?? p.time)}
                 </button>
-              </div>
-            ))}
-            {!!p.chapters.length && (
-              <div className="line">
-                <button
-                  onClick={() => {
-                    p.sleep = 0;
-                    p.chapterEnd = p.chapters[p.chapter]?.end || p.duration;
-                    show("");
-                  }}
-                >
-                  {tr("End of chapter")}
-                </button>
-              </div>
-            )}
-            <button
-              className="secondary"
-              onClick={() => {
-                p.sleep = p.chapterEnd = 0;
-                show("");
-              }}
-            >
-              {tr("Turn off")}
-            </button>
-          </>
+              </form>
+              {panel !== "Edit bookmark" && marks(x)}
+            </>
+          )}
+        {panel === "Sleep timer" && <Sleep close={() => show("")} />}
+        {panel === "Position history" && x && (
+          <Positions close={() => show("")} />
         )}
         {panel === "Playback speed" && <SpeedControl />}
       </aside>
     );
   }
+  const step = options.chapterBar ? p.chapters[p.chapter] : undefined;
+  const offset = step?.start || 0,
+    span = step ? step.end - offset : p.duration,
+    elapsed = Math.max(0, Math.min(span, p.time - offset));
   const nowPlaying = artwork && phoneLayout() && !!p.book;
   const overlay = artwork && !nowPlaying;
   return (
@@ -1962,7 +2185,7 @@ function Shell({
           {!c.offline && (!query || !phoneLayout()) && (
             <Icon
               label={tr("Refresh library")}
-              disabled={loading}
+              disabled={loading && !slow}
               click={refresh}
             >
               <RefreshCw className={loading ? "spin" : ""} />
@@ -2196,7 +2419,10 @@ function Shell({
             </Icon>
             <Icon
               disabled={
-                p.busy || (!p.chapters[p.chapter + 1] && !p.queue.length)
+                p.busy ||
+                (!p.chapters[p.chapter + 1] &&
+                  !p.queue.length &&
+                  !(options.autoNext && p.book && p.nextVolume(p.book)))
               }
               label={tr("Next chapter or title")}
               click={() => p.advance()}
@@ -2204,24 +2430,31 @@ function Shell({
               <SkipForward />
             </Icon>
           </div>
-          <div className="seek">
-            <time>{clock(p.time)}</time>
+          <div className={"seek" + (step ? " chapter-seek" : "")}>
+            <time>{clock(elapsed)}</time>
             <input
               type="range"
               aria-label={tr("Seek")}
+              aria-valuetext={
+                (step ? step.title + " · " : "") +
+                clock(elapsed) +
+                " / " +
+                clock(span)
+              }
               disabled={p.busy || !p.book}
               step=".1"
-              value={p.time}
-              max={p.duration || 1}
-              onChange={(e) => p.seek(+e.target.value)}
+              value={elapsed}
+              title={step?.title}
+              max={span || 1}
+              onChange={(e) => p.seek(offset + +e.target.value)}
               style={{
                 backgroundImage:
                   "linear-gradient(to right,var(--green) " +
-                  (100 * p.time) / (p.duration || 1) +
+                  (100 * elapsed) / (span || 1) +
                   "%,#46474d 0)",
               }}
             />
-            <time>{clock(p.duration)}</time>
+            <time>{clock(span)}</time>
           </div>
         </div>
         <div className="extras">
@@ -2243,7 +2476,7 @@ function Shell({
           </Icon>
           <Icon
             label={tr("Bookmarks")}
-            disabled={!p.book || !!p.book.episode || c.offline}
+            disabled={!p.book || !!p.book.episode}
             click={() => drawer("Bookmarks")}
           >
             <Bookmark />
@@ -2278,16 +2511,28 @@ function Shell({
         </div>
       </footer>
       {(error || notice) && (
-        <button
-          className={"toast " + (error ? "warning" : "")}
-          onClick={() => {
-            warn("");
-            tell("");
-          }}
-        >
-          {tr(error || notice)}
-          <X />
-        </button>
+        <div className={"toast " + (error ? "warning" : "")}>
+          <span>{tr(error || notice)}</span>
+          {!error && undo && (
+            <button
+              onClick={() => {
+                tell("");
+                undo();
+              }}
+            >
+              {tr("Undo")}
+            </button>
+          )}
+          <button
+            aria-label={tr("Close")}
+            onClick={() => {
+              warn("");
+              tell("");
+            }}
+          >
+            <X />
+          </button>
+        </div>
       )}
     </div>
   );

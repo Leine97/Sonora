@@ -5286,7 +5286,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ============================================================
-h2 0.4.21
+h2 0.5.01
 
 Copyright (c) 2017 h2 authors
 

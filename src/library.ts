@@ -1,3 +1,4 @@
+import { createStore, get, set, delMany } from "idb-keyval";
 import { android } from "./android";
 import { version } from "../package.json";
 import { invoke } from "@tauri-apps/api/core";
@@ -11,6 +12,7 @@ export type Track = {
 };
 export type Connection = {
   initialUser?: any;
+  remember?: boolean;
   scope?: string;
   username?: string;
   role?: string;
@@ -175,7 +177,7 @@ function normalize(item: any, media: string, split = resolver()): Book {
   }
   return book;
 }
-function group(
+export function group(
   books: Book[],
   names: (b: Book) => string[],
   series = false,
@@ -262,10 +264,30 @@ function build(books: Book[], user: any): Library {
     },
   };
 }
+// Keep the catalog separate from the download database. Startup enumerates
+// that database to verify saved files, so a catalog there would delay login.
+let store: ReturnType<typeof createStore> | undefined;
+const catalogs = () => (store ??= createStore("sonora-catalog-v1", "books"));
+const catalogKey = (c: Connection, id: string) => c.scope + ":" + id;
+export async function forgetCatalogs(c: Connection) {
+  if (c.scope)
+    await delMany(
+      c.libraries.map((l) => catalogKey(c, l.id)),
+      catalogs(),
+    );
+}
+// The loopback port and secret change on every launch. Only cache cover paths.
+function withCovers(books: Book[], prefix: string): Book[] {
+  return books.map((b) => ({
+    ...b,
+    cover: b.cover ? prefix + "/api/items/" + b.id + "/cover" : "",
+    episodes: b.episodes && withCovers(b.episodes, prefix),
+  }));
+}
 export async function library(
   c: Connection,
   id: string,
-  partial: (lib: Library) => void,
+  partial: (lib: Library, cached?: boolean) => void,
   current: () => boolean,
 ): Promise<Library> {
   if (!c.media) {
@@ -284,33 +306,65 @@ export async function library(
     invoke<{ total: number; results: any[] }>("catalog", { id, page });
   const userInfo = c.initialUser;
   c.initialUser = undefined;
+  const firstPage = page(0);
+  const account = userInfo ? Promise.resolve(userInfo) : api("me");
   const filterRequest = api("libraries/" + id + "/filterdata").catch(
     () => ({}),
   );
-  const [first, user] = await Promise.all([page(0), userInfo || api("me")]);
+  const key = catalogKey(c, id);
+  const cacheable = !!c.scope && c.remember !== false;
+  let early: Library | undefined;
+  let pending = true;
+  // Only authenticated sessions use disk metadata. Progress and bookmarks
+  // always come from this login, even when the catalog request is stalled.
+  if (cacheable && userInfo) {
+    void Promise.resolve()
+      .then(() => get<Book[]>(key, catalogs()))
+      .then((saved) => {
+        if (!pending || !current() || !saved?.length) return;
+        early = build(withCovers(saved, c.media), userInfo);
+        partial(early, true);
+      })
+      .catch(() => {});
+  }
+  const [first, user] = await Promise.all([firstPage, account]).finally(() => {
+    pending = false;
+  });
   const filters = await Promise.race([
     filterRequest,
     new Promise((resolve) => setTimeout(() => resolve({}), 150)),
   ]);
   const split = resolver(filters || {});
   const convert = (r: any) => normalize(r, c.media, split);
-  const books = first.results.map(convert);
-  const initial = build(books, user);
-  if (!books.length || books.length >= first.total) return initial;
-  // Keep the first render independent of subsequent pages. Preserve any
-  // bookmarks or listening updates made while those pages are arriving.
-  partial(initial);
-  const complete = books.slice();
-  for (let n = 1; current() && complete.length < first.total; n++) {
+  const books: Book[] = first.results.map(convert);
+  if (books.length && books.length < first.total && !early && current()) {
+    early = build(books.slice(), user);
+    partial(early);
+  }
+  for (
+    let n = 1;
+    books.length && current() && books.length < first.total;
+    n++
+  ) {
     const next = await page(n);
     if (!next.results.length) break;
-    complete.push(...next.results.map(convert));
+    books.push(...next.results.map(convert));
   }
-  return {
-    ...build(complete, user),
-    marks: initial.marks,
-    progress: initial.progress,
-  };
+  const result = build(books, user);
+  if (early) {
+    result.marks = early.marks;
+    result.progress = early.progress;
+  }
+  if (cacheable && books.length >= first.total && current()) {
+    // Start the optional write after the UI has had a chance to paint.
+    setTimeout(() => {
+      if (current())
+        void Promise.resolve()
+          .then(() => set(key, withCovers(books, ""), catalogs()))
+          .catch(() => {});
+    }, 0);
+  }
+  return result;
 }
 export const sampleConnection: Connection = {
   server: "Local preview",

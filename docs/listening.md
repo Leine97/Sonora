@@ -21,6 +21,24 @@ On Windows, choose a library above Home. On Android, open **More** to switch lib
 
 Right-click a book or episode while connected to your server. **Remove from In Progress** hides it from the shelf and keeps your place in History. Listening again can bring it back. **Mark as listened** moves it to Finished. **Reset progress** or **Mark as unplayed** clears the saved position after confirmation. These actions leave bookmarks and downloads in place.
 
+## Picking up where you left off
+
+With **Remember me** enabled, Sonora saves catalog metadata on this device. After signing in, it can show saved titles with your latest server progress while the full catalog refreshes. If the first load takes more than four seconds, you can retry.
+
+Sonora remembers the queue for each account and library on this device. At startup it checks the latest positions and skips finished titles. When offline, only downloaded titles appear in the queue. Open a series to see progress by volume, continue listening or download the rest. **Play next book in series** is optional. Your queue takes priority.
+
+- Open **Chapters → Position history** to jump back after a seek or see where you started a sleep timer. The last 60 positions per title stay on this device.
+- Under **Settings → Playback**, turn on smart rewind to choose how far to go back after short, medium and long breaks. Pauses under 30 seconds never rewind. Enable chapter progress to seek within the current chapter.
+- Finish estimates assume continuous listening at your current speed. **Statistics** shows listening time recorded by Audiobookshelf.
+- Search bookmarks by book, label or time. Edit the label with the pencil. Changes made offline sync after reconnecting.
+- Use **Undo** within eight seconds of a progress change, queue removal or deleted bookmark. New actions can dismiss the prompt.
+
+## Sleep and sound
+
+Pick a preset, enter a duration in minutes or stop at a chapter ending. In Playback settings you can set a bedtime window, fade out the audio or restart the timer when you resume within 90 seconds. Android can also restart a running timer when you shake the phone.
+
+Voice clarity emphasizes speech. Volume boost raises quiet recordings. Both start off and Android effect availability depends on the device. On Windows, hover over Sonora in the taskbar to skip back, play or pause, and skip forward.
+
 ## Settings and artwork
 
 Choose English or Deutsch in Settings. Sonora remembers this choice on this PC. Library metadata and the Audiobookshelf web console retain their own language.
@@ -40,6 +58,10 @@ Open **Settings → Server management** with an admin or root account. Sonora sh
 The console is restricted to the configured server and base path. It gets an access token only, using the web client's session cookie or classic private web storage. Close and reopen the console if that token expires. External navigation, popups and third-party authentication flows may be restricted.
 
 ## Downloads and offline use
+
+Open **Downloads → Travel mode** to prepare 2, 5, 12 or 24 hours at your current speed. The plan follows your current book, queue and subsequent volumes. Check the transfer list before disconnecting. A single file can cover more than the chosen time.
+
+In **Settings → Downloads → Download rules**, set a limit for audio files, retry failed transfers or automatically remove finished auto-downloads after a delay. Cleanup runs when you load the library online. It skips pinned books and manual downloads. Android can wait for Wi-Fi or charging before each audio file. These rules start off.
 
 - Open a title for **Download full book** or **Next 5 chapters**. Episodes can be saved too. The server must grant the download permission.
 - The chapter option saves the file covering the current position plus files covering the next five chapters. Without chapter metadata it uses file boundaries. A single M4B downloads in full.
@@ -65,4 +87,4 @@ Choose **Later** to keep listening. Sonora downloads updates in the app and chec
 
 ## A few limits
 
-Initial sign-in, server administration and streaming require connectivity. The player has no built-in OpenID login or e-reader. The queue lasts for the current app session. Bookmarks are available for audiobooks. The Windows builds are unsigned. The Android APK is signed.
+Initial sign-in, server administration and streaming require connectivity. The player has no built-in OpenID login or e-reader. Bookmarks are available for audiobooks. The Windows builds are unsigned. The Android APK is signed.

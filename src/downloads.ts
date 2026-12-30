@@ -1,3 +1,5 @@
+import { options } from "./listening";
+import { android } from "./android";
 import { tr } from "./i18n";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { set, del, entries } from "idb-keyval";
@@ -10,7 +12,13 @@ import {
   type Track,
 } from "./library";
 export type Mode = "off" | "next" | "five" | "full";
-export type Saved = { book: Book; sizes: number[]; progress?: Progress };
+export type Saved = {
+  pinned?: boolean;
+  automatic?: boolean;
+  book: Book;
+  sizes: number[];
+  progress?: Progress;
+};
 export const bytes = (n: number) =>
   n >= 1073741824
     ? (n / 1073741824).toFixed(2) + " GB"
@@ -50,12 +58,45 @@ type Listening = {
   timeListening: number;
 };
 type SavedSession = Listening & { libraryItemId: string; episodeId?: string };
-type Job = { book: Book; track: Track };
+type Job = { book: Book; track: Track; failures?: number };
 class Downloads {
   c?: Connection;
   saved = new Map<string, Saved>();
   jobs: Job[] = [];
   running = false;
+  paused = false;
+  waiting = "";
+  private retryTimer = 0;
+  pause(value: boolean) {
+    this.paused = value;
+    if (!value && !this.running && this.jobs.length) void this.run();
+    this.update();
+  }
+  pin(b: Book) {
+    const row = this.saved.get(b.key);
+    if (row) {
+      row.pinned = !row.pinned;
+      void set(this.prefix + b.key, row);
+      this.update();
+    }
+  }
+  async cleanup(current: () => string | undefined) {
+    const scope = this.c;
+    if (!options.cleanup || scope?.offline) return;
+    for (const row of this.saved.values()) {
+      if (!options.cleanup || scope !== this.c) return;
+      if (
+        row.automatic &&
+        !row.pinned &&
+        row.progress?.isFinished &&
+        row.progress.lastUpdate < Date.now() - options.cleanup * 86400000 &&
+        current() !== row.book.key &&
+        !this.jobs.some((j) => j.book.key === row.book.key) &&
+        !localStorage.getItem(this.prefix + "pending:" + row.book.key)
+      )
+        await this.remove(row.book);
+    }
+  }
   current = { received: 0, total: 0 };
   mode: Mode = "off";
   queueNext = false;
@@ -80,6 +121,9 @@ class Downloads {
     this.version++;
     this.retryAt = this.failures = 0;
     this.c = c;
+    clearTimeout(this.retryTimer);
+    this.paused = false;
+    this.waiting = "";
     this.saved.clear();
     this.cancelled.clear();
     this.jobs = [];
@@ -148,6 +192,9 @@ class Downloads {
   }
   async cancel() {
     this.version++;
+    clearTimeout(this.retryTimer);
+    this.waiting = "";
+    this.paused = false;
     for (const j of this.jobs) {
       this.cancelled.add(j.book.key);
       this.dropEmpty(j.book.key);
@@ -193,6 +240,7 @@ class Downloads {
     mode: Mode,
     auto = false,
     progress?: Progress,
+    until?: number,
   ) {
     if (!this.enabled || mode === "off" || book.sample || !book.tracks?.length)
       return;
@@ -206,8 +254,19 @@ class Downloads {
       this.warn("Audio files changed. Remove the old download first.");
       return;
     }
-    if (!r) r = { book, sizes: book.tracks.map(() => 0), progress };
-    for (const track of selectTracks(book, time, mode)) {
+    if (!r)
+      r = { book, sizes: book.tracks.map(() => 0), progress, automatic: auto };
+    if (!auto && r.automatic) {
+      r.automatic = false;
+      void set(this.prefix + book.key, r);
+    }
+    const selection =
+      until == null
+        ? selectTracks(book, time, mode)
+        : book.tracks.filter(
+            (t) => t.startOffset + t.duration > time && t.startOffset < until,
+          );
+    for (const track of selection) {
       const i = book.tracks.indexOf(track);
       if (!r.sizes[i] && !this.jobs.some((j) => path(j.track) === path(track)))
         this.jobs.push({ book, track });
@@ -216,8 +275,10 @@ class Downloads {
     if (this.jobs.length && !this.running) void this.run();
   }
   private async run() {
+    clearTimeout(this.retryTimer);
     this.running = true;
-    while (this.jobs.length) {
+    this.waiting = "";
+    while (this.jobs.length && !this.paused) {
       const job = this.jobs[0],
         { book, track } = job,
         version = this.version,
@@ -226,6 +287,25 @@ class Downloads {
       this.current = { received: 0, total: 0 };
       this.update();
       try {
+        if (android && (options.wifi || options.charging)) {
+          const conditions = await invoke<{ wifi: boolean; charging: boolean }>(
+            "download_conditions",
+          );
+          if (version !== this.version) continue;
+          if (
+            (options.wifi && !conditions.wifi) ||
+            (options.charging && !conditions.charging)
+          ) {
+            this.waiting =
+              options.wifi && !conditions.wifi
+                ? "Waiting for Wi-Fi"
+                : "Waiting for charging";
+            this.retryTimer = window.setTimeout(() => {
+              if (!this.running && this.jobs.length) void this.run();
+            }, 15000);
+            break;
+          }
+        }
         await set(key, record);
         if (version !== this.version) continue;
         const progress = new Channel<{ received: number; total: number }>();
@@ -238,6 +318,9 @@ class Downloads {
         const size = await invoke<number>("download", {
           scope: this.c?.scope,
           path: path(track),
+          budget: options.limit
+            ? Math.max(0, options.limit * 1073741824 - this.used)
+            : null,
           progress,
         });
         if (version !== this.version) continue;
@@ -247,6 +330,19 @@ class Downloads {
         await set(key, record);
       } catch (e) {
         if (version === this.version) {
+          if (
+            (job.failures || 0) < options.retries &&
+            !/limit|space|permission/i.test(String(e))
+          ) {
+            job.failures = (job.failures || 0) + 1;
+            this.waiting = "Retrying download…";
+            this.update();
+            await new Promise((resolve) =>
+              setTimeout(resolve, 2000 * job.failures!),
+            );
+            this.waiting = "";
+            continue;
+          }
           this.cancelled.add(book.key);
           this.dropEmpty(book.key);
           this.jobs = this.jobs.filter((j) => j.book.key !== book.key);
@@ -393,6 +489,8 @@ class Downloads {
     }
     for (const [key, record] of this.saved) {
       const remote = progress[key];
+      if (!remote && record.progress && !snapshots.has(key))
+        this.store(record.book, undefined, false);
       if (remote && remote.lastUpdate > (record.progress?.lastUpdate || 0))
         this.store(record.book, remote, false);
     }

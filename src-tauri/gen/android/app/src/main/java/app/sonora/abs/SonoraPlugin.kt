@@ -106,6 +106,13 @@ class SonoraPlugin(private val host:Activity): Plugin(host) {
         }catch(e:Exception){invoke.reject("Browser unavailable")}
     }
 
+    @Command fun downloadConditions(invoke:Invoke) {
+        val net = host.getSystemService(android.net.ConnectivityManager::class.java)
+        val wifi = net.getNetworkCapabilities(net.activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
+        val charging = host.getSystemService(android.os.BatteryManager::class.java).isCharging
+        invoke.resolve(JSObject().apply { put("wifi",wifi);put("charging",charging) })
+    }
+
     @Command fun storageVolume(invoke:Invoke) {
         host.runOnUiThread {
             val volumes=host.getExternalFilesDirs(null).filterNotNull().filter {it.canWrite()}

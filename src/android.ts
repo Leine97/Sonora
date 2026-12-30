@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { options } from "./listening";
 import type { Book } from "./library";
 
 export const android = isTauri() && /Android/i.test(navigator.userAgent);
@@ -31,6 +32,8 @@ export class AndroidAudio {
   onerror = (_network = false) => {};
   ontimeupdate = () => {};
   onSleep = () => {};
+  onExtend = () => {};
+  onResume = () => {};
   onSkip = (_delta: number) => {};
   onNativeSeek = () => {};
   back = 15;
@@ -47,7 +50,9 @@ export class AndroidAudio {
         return;
       }
       this.readyState = 4;
+      if (d.event === "extend") this.onExtend();
       if (d.event === "playing") {
+        if (this.paused) this.onResume();
         this.paused = this.ended = false;
         this.onplaying();
       }
@@ -104,6 +109,7 @@ export class AndroidAudio {
   // to reconstruct the current track without a second trip through the queue.
   private snapshot(play: boolean) {
     return {
+      ...this.preferences(),
       url: this.source,
       title: this.title,
       author: this.author,
@@ -133,9 +139,19 @@ export class AndroidAudio {
     this.currentTime = time;
     void this.send("seek", { time });
   }
+  private preferences() {
+    return {
+      boost: options.boost,
+      clarity: options.clarity,
+      shake: options.shake,
+      fade: options.fade,
+      minutes: options.timer,
+    };
+  }
   settings() {
     if (this.source)
       void this.send("settings", {
+        ...this.preferences(),
         speed: this.playbackRate,
         volume: this.volume,
         back: this.back,

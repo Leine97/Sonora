@@ -17,7 +17,8 @@
 - Find books by title, author or narrator, or browse your series, collections and playlists.
 - Download a whole book for a trip or let Sonora keep the next five chapters ready.
 - Sync favorites across devices, queue your next listen and bookmark a passage.
-- Change the speed, set a sleep timer and choose how far to skip forward or back.
+- Continue a series automatically, rewind after a break or fall asleep at the end of a chapter.
+- Pack your queue for a trip and see your listening stats.
 - Keep a mini player on top in Windows or listen from the Android lock screen.
 - Switch between English and German.
 

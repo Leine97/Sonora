@@ -3,6 +3,8 @@ mod downloads;
 #[cfg(target_os = "android")]
 mod phone;
 mod storage;
+#[cfg(windows)]
+mod taskbar;
 mod updates;
 #[cfg(windows)]
 mod vault;
@@ -294,6 +296,7 @@ async fn api(
         (
             "GET",
             ["", "api", "me"]
+            | ["", "api", "me", "listening-stats"]
             | ["", "api", "me", "progress", _]
             | ["", "api", "me", "progress", _, _]
             | [
@@ -314,7 +317,12 @@ async fn api(
             | ["", "api", "session", _, "sync" | "close"]
             | ["", "api", "me", "item", _, "bookmark"],
         ) => true,
-        ("PATCH", ["", "api", "me", "progress", _] | ["", "api", "me", "progress", _, _]) => true,
+        (
+            "PATCH",
+            ["", "api", "me", "item", _, "bookmark"]
+            | ["", "api", "me", "progress", _]
+            | ["", "api", "me", "progress", _, _],
+        ) => true,
         (
             "DELETE",
             ["", "api", "me", "progress", _] | ["", "api", "me", "item", _, "bookmark", _],
@@ -575,6 +583,13 @@ fn browse(url: &str) -> Result<()> {
         .map_err(|e| e.to_string())
 }
 #[tauri::command]
+async fn download_conditions() -> Result<Value> {
+    #[cfg(target_os = "android")]
+    return phone::call("downloadConditions", json!({}));
+    #[cfg(windows)]
+    Ok(json!({}))
+}
+#[tauri::command]
 async fn phone_audio(state: tauri::State<'_, Shared>, payload: Value) -> Result<Value> {
     #[cfg(target_os = "android")]
     {
@@ -609,10 +624,13 @@ async fn phone_audio(state: tauri::State<'_, Shared>, payload: Value) -> Result<
 fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool {
     tauri::generate_handler![
         open_project,
+        #[cfg(windows)]
+        taskbar::thumbnail,
         updates::check_update,
         updates::download_update,
         updates::install_update,
         phone_audio,
+        download_conditions,
         connect,
         disconnect,
         offline,
@@ -668,6 +686,10 @@ pub fn run_with_dir(test_dir: Option<PathBuf>) {
                 secret,
             });
             app.manage(state.clone());
+            #[cfg(windows)]
+            if let Some(window) = app.get_webview_window("main") {
+                taskbar::attach(window);
+            }
             tauri::async_runtime::spawn(async move {
                 let listener = tokio::net::TcpListener::from_std(socket).unwrap();
                 let _ = axum::serve(
