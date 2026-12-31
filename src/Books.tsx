@@ -1,6 +1,4 @@
 import { ReadingStats } from "./ReadingStats";
-import { Headphones } from "lucide-react";
-import type { Book as Audio } from "./library";
 import React, { useEffect, useState, useRef } from "react";
 import {
   BookOpen,
@@ -127,13 +125,7 @@ export default function BookLibrary({
   page,
   selection,
   navigate,
-  audio,
-  listen,
-  pause,
 }: {
-  audio: Map<string, Audio>;
-  listen: (x: Audio) => void;
-  pause: () => void;
   page: string;
   selection?: ReadingGroup;
   navigate: (name: string, selection: ReadingGroup) => void;
@@ -297,7 +289,6 @@ export default function BookLibrary({
           {author(i) || format(i).toUpperCase()}
         </small>
         <span>
-          {audio.has(i.Id) && <Headphones size={14} />}
           {offline(i) && <Download size={13} />}
           {i.UserData?.Played ? (
             <Check size={14} />
@@ -683,17 +674,6 @@ export default function BookLibrary({
             >
               {author(detail)}
             </button>
-            {audio.has(detail.Id) && (
-              <button
-                className="bookAuthor"
-                onClick={() => {
-                  select(undefined);
-                  listen(audio.get(detail.Id)!);
-                }}
-              >
-                <Headphones size={16} /> {t("Open audiobook", "Hörbuch öffnen")}
-              </button>
-            )}
             <div className="bookActions">
               <button className="primary" onClick={() => read(detail)}>
                 <BookOpen />
@@ -784,15 +764,6 @@ export default function BookLibrary({
             key={reading.Id}
             s={s}
             book={reading}
-            audio={
-              audio.has(reading.Id)
-                ? () => {
-                    open(undefined);
-                    listen(audio.get(reading.Id)!);
-                  }
-                : undefined
-            }
-            pause={pause}
             next={nextBook(reading)}
             read={read}
             close={() => {

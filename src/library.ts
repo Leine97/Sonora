@@ -26,8 +26,6 @@ export type Chapter = { start: number; end: number; title: string };
 export type Book = {
   libraryId?: string;
   numTracks?: number;
-  isbn?: string;
-  asin?: string;
   ebookFormat?: string;
   needsDetails?: boolean;
   language?: string;
@@ -147,8 +145,6 @@ function normalize(item: any, media: string, split = resolver()): Book {
     (d.author ? [d.author] : split.authors(d.authorName || "Unknown author"));
   const book: Book = {
     numTracks: m.numTracks,
-    isbn: d.isbn,
-    asin: d.asin,
     ebookFormat: (m.ebookFormat || m.ebookFile?.ebookFormat)?.toLowerCase(),
     needsDetails: item.mediaType !== "podcast" && !Array.isArray(m.tracks),
     id: item.id,

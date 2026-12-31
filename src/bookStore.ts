@@ -10,8 +10,6 @@ import { german } from "./i18n";
 export const t = (en: string, de: string) => (german() ? de : en);
 export type Book = {
   Id: string;
-  isbn?: string;
-  asin?: string;
   Name: string;
   author: string;
   series?: string;
@@ -28,8 +26,6 @@ export type Book = {
 export function ebook(b: Title, progress?: Progress): Book {
   return {
     Id: b.id,
-    isbn: b.isbn,
-    asin: b.asin,
     Name: b.title,
     author: b.author,
     series: b.series[0]?.name,
@@ -161,46 +157,6 @@ export async function download(s: Session, b: Book) {
   );
 }
 
-const clean = (s?: string) =>
-  String(s || "")
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, "");
-export function editions(books: Title[], ebooks: Book[]) {
-  const audio = new Map<string, Title>(),
-    text = new Map<string, Book>();
-  function codes(
-    id: string,
-    isbn?: string,
-    asin?: string,
-    title?: string,
-    author?: string,
-  ) {
-    return [
-      "id:" + id,
-      clean(isbn) && "isbn:" + clean(isbn),
-      clean(asin) && "asin:" + clean(asin),
-      clean(title) &&
-        clean(author) &&
-        !/^unknown/.test(clean(author)) &&
-        "title:" + clean(title) + "|" + clean(author),
-    ].filter((k): k is string => !!k);
-  }
-  const lookup = new Map<string, Title | null>();
-  for (const b of books)
-    if (!b.episodes && b.duration > 0)
-      for (const k of codes(b.id, b.isbn, b.asin, b.title, b.author))
-        lookup.set(k, lookup.has(k) ? null : b);
-  for (const x of ebooks)
-    for (const k of codes(x.Id, x.isbn, x.asin, x.Name, x.author)) {
-      const b = lookup.get(k);
-      if (!b) continue;
-      audio.set(x.Id, b);
-      if (!text.has(b.id) || b.id === x.Id) text.set(b.id, x);
-      break;
-    }
-  return { audio, text };
-}
 export const dayKey = (date: Date) =>
   [
     date.getFullYear(),

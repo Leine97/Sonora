@@ -8,12 +8,7 @@ import { DownloadView, DownloadActions } from "./DownloadView";
 import { downloads as cache } from "./downloads";
 import { Settings, SpeedControl } from "./Settings";
 import BookLibrary, { type ReadingGroup } from "./Books";
-import {
-  editions,
-  ebook,
-  sync as syncReading,
-  type Book as Ebook,
-} from "./bookStore";
+import { sync as syncReading } from "./bookStore";
 import { BookOpen, ArrowDownToLine, Info } from "lucide-react";
 import React, {
   useMemo,
@@ -91,7 +86,6 @@ import {
 import mobileStyles from "./mobile.css?inline";
 import { android, compact as phoneLayout } from "./android";
 import { Menu, Ellipsis, ChevronUp } from "lucide-react";
-const Reader = React.lazy(() => import("./Reader"));
 // Keep phone styles out of the small, resizable Windows mini player.
 if (android || !isTauri()) {
   const style = document.createElement("style");
@@ -629,23 +623,11 @@ function Shell({
     }
   }
   const hasLibraries = c.libraries.length > 0;
-  const [reading, read] = useState<Ebook>();
   const [data, setData] = useState<Library>(),
     [loading, load] = useState(false),
     [slow, setSlow] = useState(false),
     [error, warn] = useState(""),
     [notice, message] = useState("");
-  const paired = useMemo(
-    () =>
-      editions(
-        data?.books || [],
-        (data?.ebooks || []).map((x) => ebook(x, data?.progress[x.id])),
-      ),
-    [data],
-  );
-  const companion = (x: Book) =>
-    paired.text.get(x.id) ??
-    (x.ebookFormat ? ebook(x, data?.progress[x.id]) : undefined);
   const [undo, setUndo] = useState<(() => void) | undefined>();
   function tell(text: string, action?: () => void) {
     message(text);
@@ -1392,7 +1374,6 @@ function Shell({
         }}
       >
         <strong>{x.title}</strong>
-        {companion(x) && action(<BookOpen />, "Read", () => read(companion(x)))}
         {complete || busy
           ? action(
               complete ? <Check /> : <ArrowDownToLine />,
@@ -1460,10 +1441,7 @@ function Shell({
         <button className="item" onClick={() => open(x)}>
           <Cover b={x} badge />
           <div className="meta">
-            <strong>
-              {companion(x) && <BookOpen size={13} />}
-              {x.title}
-            </strong>
+            <strong>{x.title}</strong>
             <span>
               {number && (german() ? "Band " : "Vol. ") + number + " · "}
               {x.author}
@@ -1640,12 +1618,6 @@ function Shell({
           )}
           <div className="actions">
             {playButton(x)}
-            {companion(x) && (
-              <button className="secondary" onClick={() => read(companion(x))}>
-                <BookOpen />
-                {tr("Read")}
-              </button>
-            )}
             <button
               className="mobile-only icon"
               aria-label={tr("More")}
@@ -1772,14 +1744,6 @@ function Shell({
           page={view}
           selection={query ? undefined : v.selection}
           navigate={browseBooks}
-          audio={paired.audio}
-          listen={(x) => {
-            switchMode(false);
-            open(x);
-          }}
-          pause={() => {
-            if (p.playing) p.toggle();
-          }}
           warn={(e) => tell(String(e))}
         />
       );
@@ -2356,20 +2320,6 @@ function Shell({
             <Settings2 />
           </Icon>
         </header>
-        {reading && (
-          <React.Suspense fallback={null}>
-            <Reader
-              key={reading.Id}
-              s={c}
-              book={reading}
-              pause={() => {
-                if (p.playing) p.toggle();
-              }}
-              read={read}
-              close={() => read(undefined)}
-            />
-          </React.Suspense>
-        )}
         <main ref={main} hidden={nowPlaying}>
           {content()}
         </main>

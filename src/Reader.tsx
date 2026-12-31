@@ -53,13 +53,9 @@ export default function Reader({
   book,
   close,
   next,
-  pause,
-  audio,
   read,
 }: {
   next?: Book;
-  audio?: () => void;
-  pause: () => void;
   read: (i: Book) => void;
   s: Session;
   book: Book;
@@ -111,7 +107,6 @@ export default function Reader({
   >(undefined);
   const readerID = scope(s);
   useEffect(() => {
-    pause();
     const m = matchMedia("(prefers-color-scheme: dark)"),
       update = () => setDark(m.matches);
     m.addEventListener("change", update);
@@ -1361,11 +1356,6 @@ export default function Reader({
                 <button className="readerRow" onClick={() => display("marks")}>
                   {t("Review highlights", "Markierungen ansehen")}
                 </button>
-                {audio && (
-                  <button className="readerRow" onClick={audio}>
-                    {t("Open audiobook", "Hörbuch öffnen")}
-                  </button>
-                )}
                 <button
                   className="readerRow"
                   onClick={() => display("summary")}

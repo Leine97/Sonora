@@ -187,6 +187,7 @@ try {
   await click("nav button:has-text('Ebooks')");
   await p.locator(".bookTile").first().waitFor();
   await p.waitForTimeout(350);
+  assert.equal(await p.locator(".bookTile .lucide-headphones").count(), 0);
   await shot("home");
   await click("nav button:has-text('Series')");
   await p.locator(".seriesTile").waitFor();
@@ -466,6 +467,16 @@ try {
   await click(".dock button:has-text('More')");
   await click(".media-switch button:has-text('Audiobooks')");
   await p.locator("main .hero").waitFor();
+  assert.equal(await p.locator("main .hero").getByText("Read").count(), 0);
+  assert.equal(await p.locator(".card .meta strong svg").count(), 0);
+  for (const width of [320, 360, 390]) {
+    await p.setViewportSize({ width, height: 820 });
+    const resume = p.locator(".hero .actions .primary");
+    assert.equal(await resume.innerText(), "Resume");
+    assert.ok(await resume.evaluate((b) => b.scrollWidth <= b.clientWidth &&
+      b.getBoundingClientRect().right <= innerWidth));
+    if (width === 360) await shot("resume");
+  }
   await click(".dock button:has-text('More')");
   await click(".media-switch button:has-text('Ebooks')");
   await click(".dock button:has-text('Downloads')");

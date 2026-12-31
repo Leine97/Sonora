@@ -309,7 +309,8 @@
     flex-wrap: wrap;
   }
   .hero:not(.detail) .actions .primary {
-    flex: 1;
+    flex: 1 0 max-content;
+    max-width: 100%;
   }
   .actions .primary {
     font-size: 14px;
@@ -342,14 +343,12 @@
     padding-inline: 10px;
   }
   .hero:not(.detail) .actions {
+    justify-content: space-evenly;
     gap: 5px;
   }
   @media (max-width: 350px) {
     .hero:not(.detail) .actions .primary {
       flex-basis: 100%;
-    }
-    .hero:not(.detail) .actions {
-      justify-content: space-evenly;
     }
   }
   .hero.detail .copy {
