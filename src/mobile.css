@@ -194,6 +194,49 @@
     padding: 0 10px;
     gap: 2px;
   }
+  header .mode-picker {
+    flex: none;
+    background: #282a2e;
+    border: 1px solid #ffffff09;
+    border-radius: 24px;
+    color: #c4c6cc;
+  }
+  .mode-picker button {
+    width: 44px;
+    height: 40px;
+    border-radius: inherit;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+  .mode-picker button[aria-pressed="true"] {
+    background-color: var(--green);
+    color: #14210e;
+  }
+  @media (max-width: 390px) {
+    header:has(.mode-picker):has(> .icon:first-child:enabled, .reconnect) .search > svg {
+      display: none;
+    }
+  }
+  @media (max-width: 410px) {
+    header:has(.mode-picker) .reconnect {
+      max-width: 23vw;
+      padding-inline: 3px;
+    }
+  }
+  @media (max-width: 380px) {
+    header:has(> .icon:first-child:enabled) .reconnect {
+      width: 40px;
+      height: 42px;
+      background: transparent;
+      color: var(--green);
+    }
+    header:has(> .icon:first-child:enabled) .reconnect span {
+      display: none;
+    }
+    header:has(> .icon:first-child:enabled) .reconnect svg {
+      display: block;
+    }
+  }
   header .spacer,
   header .exit-preview,
   header kbd {

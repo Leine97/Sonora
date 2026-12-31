@@ -464,8 +464,9 @@ try {
   );
   await p.reload();
   await p.locator(".bookTile").first().waitFor();
-  await click(".dock button:has-text('More')");
-  await click(".media-switch button:has-text('Audiobooks')");
+  const picker = p.locator("header .mode-picker");
+  assert.equal(await picker.locator("[aria-pressed=true]").getAttribute("aria-label"), "Ebooks");
+  await picker.getByRole("button", { name: "Audiobooks" }).click();
   await p.locator("main .hero").waitFor();
   assert.equal(await p.locator("main .hero").getByText("Read").count(), 0);
   assert.equal(await p.locator(".card .meta strong svg").count(), 0);
@@ -475,10 +476,27 @@ try {
     assert.equal(await resume.innerText(), "Resume");
     assert.ok(await resume.evaluate((b) => b.scrollWidth <= b.clientWidth &&
       b.getBoundingClientRect().right <= innerWidth));
-    if (width === 360) await shot("resume");
+    assert.ok(await picker.isVisible());
+    assert.ok(await p.locator("header .search input").evaluate((e) => e.clientWidth >= 54));
+    if (width === 360 && process.env.SONORA_PREVIEW) {
+      await p.mouse.move(0, 0);
+      await p.waitForTimeout(350);
+      await shot("resume");
+    }
   }
-  await click(".dock button:has-text('More')");
-  await click(".media-switch button:has-text('Ebooks')");
+  assert.equal(await picker.locator("[aria-pressed=true]").getAttribute("aria-label"), "Audiobooks");
+  await p.setViewportSize({ width: 360, height: 820 });
+  await picker.getByRole("button", { name: "Ebooks" }).click();
+  if (process.env.SONORA_PREVIEW) {
+    await p.mouse.move(0, 0);
+    await p.waitForTimeout(300);
+    await p.locator("header").screenshot({
+      path: join(process.env.SONORA_PREVIEW, "books-ebook-switch.jpg"),
+    });
+  }
+  await p.setViewportSize({ width: 390, height: 820 });
+  await p.locator(".bookTile").first().waitFor();
+  assert.equal(await picker.locator("[aria-pressed=true]").getAttribute("aria-label"), "Ebooks");
   await click(".dock button:has-text('Downloads')");
   await p.locator(".bookGrid .bookTile:has-text('North')").waitFor();
   assert.equal(await p.locator(".bookGrid .bookTile").count(), 1);

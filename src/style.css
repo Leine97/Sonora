@@ -405,6 +405,9 @@ header,
   align-items: center;
   gap: 10px;
 }
+.reconnect svg {
+  display: none;
+}
 header {
   height: 80px;
   padding: 0 var(--pad);

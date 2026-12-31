@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.2](https://github.com/Leine97/Sonora/releases/tag/v0.6.2)
+
+- Switch between audiobooks and ebooks beside Search on Android.
+- Keep Search readable on narrow screens with compact offline controls.
+
 ## [0.6.1](https://github.com/Leine97/Sonora/releases/tag/v0.6.1)
 
 - Keep reading and listening controls separate, even when a title has both formats.

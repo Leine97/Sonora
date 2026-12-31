@@ -178,6 +178,10 @@ try {
         [],
         width + " " + name + " " + issues.join(", "),
       );
+      if (mobile && (name === "home" || name === "settings")) {
+        assert((await page.locator("header input").boundingBox()).width >= 50);
+        assert.equal(await page.locator(".mode-picker button:visible").count(), 2);
+      }
       if (name === "confirm")
         assert.equal(await page.locator(".saved .secondary").count(), 2);
       if (name === "storage") {

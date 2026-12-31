@@ -55,6 +55,7 @@ import {
   ListEnd,
   X,
   Headphones,
+  CloudOff,
   EyeOff,
   CircleCheck,
   ArrowRight,
@@ -2287,6 +2288,23 @@ function Shell({
               <kbd>{tr("Ctrl K")}</kbd>
             )}
           </div>
+          {c.media && !query && !nowPlaying && (
+            <div className="mobile-only mode-picker" role="group" aria-label={tr("Media type")}>
+              {([["Audiobooks", Headphones], ["Ebooks", BookOpen]] as const).map(
+                ([name, Glyph]) => (
+                  <button
+                    key={name}
+                    aria-label={tr(name)}
+                    title={tr(name)}
+                    aria-pressed={ebooks === (name === "Ebooks")}
+                    onClick={() => switchMode(name === "Ebooks")}
+                  >
+                    <Glyph />
+                  </button>
+                ),
+              )}
+            </div>
+          )}
           <div className="spacer" />
           {!c.media && (
             <button className="secondary exit-preview" onClick={() => logout()}>
@@ -2308,8 +2326,14 @@ function Shell({
             </Icon>
           )}
           {c.offline && (!query || !phoneLayout()) && (
-            <button className="secondary reconnect" onClick={reconnect}>
-              {tr("Offline · Reconnect")}
+            <button
+              className="secondary reconnect"
+              onClick={reconnect}
+              aria-label={tr("Offline · Reconnect")}
+              title={tr("Offline · Reconnect")}
+            >
+              <CloudOff aria-hidden="true" />
+              <span>{tr("Offline · Reconnect")}</span>
             </button>
           )}
           <Icon
