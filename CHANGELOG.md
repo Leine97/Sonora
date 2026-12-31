@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.1](https://github.com/Leine97/Sonora/releases/tag/v0.6.1)
+
+- Keep reading and listening controls separate, even when a title has both formats.
+- Fix the Resume button overlapping other controls on narrow phone screens.
+
 ## [0.6.0](https://github.com/Leine97/Sonora/releases/tag/v0.6.0)
 
 - Browse audiobooks and ebooks separately across libraries and open matching editions.
