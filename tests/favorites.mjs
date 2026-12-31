@@ -16,13 +16,13 @@ try {
     const c = { scope: "one", username: "listener", server: "local" };
     const books = {
       all: [
-        { key: "a", id: "a" },
-        { key: "b", id: "b" },
+        { key: "a", id: "a", libraryId: "books" },
+        { key: "b", id: "b", libraryId: "books" },
       ],
       groups: {},
     };
     const podcasts = {
-      all: [{ key: "ep", episode: "ep", id: "series" }],
+      all: [{ key: "ep", episode: "ep", id: "series", libraryId: "podcasts" }],
       groups: {},
     };
     const playlists = {};

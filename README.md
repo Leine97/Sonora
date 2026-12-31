@@ -1,6 +1,6 @@
 <p align="center"><img src="public/sonora.svg" width="82" alt=""></p>
 <h1 align="center">Sonora</h1>
-<p align="center">An independent audiobook and podcast player for <a href="https://www.audiobookshelf.org/">Audiobookshelf</a> on Windows and Android.</p>
+<p align="center">An independent audiobook, podcast and ebook app for <a href="https://www.audiobookshelf.org/">Audiobookshelf</a> on Windows and Android.</p>
 <p align="center"><a href="https://github.com/Leine97/Sonora/releases/latest"><strong>Download Sonora</strong></a> · <a href="docs/listening.md">Listening guide</a> · <a href="https://github.com/Leine97/Sonora/issues/new/choose">Report a bug or suggest a feature</a></p>
 
 ![Sonora on Windows with the sample library open and The Quiet Orbit playing](docs/images/windows.png)
@@ -14,6 +14,8 @@
 ## What you can do
 
 - Start a book at your desk and pick up where you left off on your phone.
+- Read EPUB, PDF and CBZ books offline, highlight passages and keep notes.
+- Save your favorite fonts and page colors, set a daily reading goal and track your streak.
 - Find books by title, author or narrator, or browse your series, collections and playlists.
 - Download a whole book for a trip or let Sonora keep the next five chapters ready.
 - Sync favorites across devices, queue your next listen and bookmark a passage.

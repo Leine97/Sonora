@@ -124,6 +124,36 @@ class SonoraPlugin(private val host:Activity): Plugin(host) {
         }
     }
 
+    @Command fun readerSpeech(invoke:Invoke) {
+        val args = invoke.getArgs()
+        host.runOnUiThread {
+            try {
+                (host as MainActivity).readSection(args.optString("text"), args.optString("language"), args.optDouble("rate",1.0).toFloat())
+                invoke.resolve()
+            } catch (_: Exception) {
+                invoke.reject("Speech unavailable")
+            }
+        }
+    }
+
+    @Command fun screen(invoke:Invoke) {
+        val awake=invoke.getArgs().getBoolean("awake")
+        val args=invoke.getArgs()
+        host.runOnUiThread {
+            val window=host.window
+            val reader=args.optBoolean("reader")
+            (host as MainActivity).readerMode(reader, args.optBoolean("volumePages"), args.optBoolean("lockRotation"), args.optBoolean("status"))
+            val attributes = window.attributes
+            val light = args.optInt("brightness",0)
+            attributes.screenBrightness = if (reader && light > 0) light.coerceIn(1,100)/100f else -1f
+            window.attributes = attributes
+            if (reader && args.optBoolean("haptic")) window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+            val flag=android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            if(awake) window.addFlags(flag) else window.clearFlags(flag)
+            invoke.resolve()
+        }
+    }
+
     @Command fun audio(invoke:Invoke) {
         val request=invoke.getRawArgs()
         host.runOnUiThread {

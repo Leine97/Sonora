@@ -386,6 +386,8 @@ fn compact_item(row: &mut Value) {
                     | "numEpisodes"
                     | "tags"
                     | "coverPath"
+                    | "ebookFormat"
+                    | "ebookFile"
                     | "tracks"
                     | "chapters"
                     | "episodes"
@@ -394,6 +396,9 @@ fn compact_item(row: &mut Value) {
     }
 
     let media = &mut row["media"];
+    if let Some(file) = media["ebookFile"].as_object_mut() {
+        file.retain(|k, _| k == "ebookFormat");
+    }
     if let Some(tracks) = media["tracks"].as_array_mut() {
         for t in tracks {
             compact_track(t)
@@ -508,7 +513,7 @@ fn safe_id(s: &str) -> bool {
 }
 fn allowed(path: &str) -> bool {
     match path.split('/').collect::<Vec<_>>().as_slice() {
-        ["", "api", "items", id, "cover"] => safe_id(id),
+        ["", "api", "items", id, "cover" | "ebook"] => safe_id(id),
         ["", "api", "items", id, "file", ino] => safe_id(id) && safe_id(ino),
         ["", "hls", id, file] => safe_id(id) && file.split('.').all(safe_id),
         _ => false,
@@ -559,6 +564,31 @@ async fn stream(State(state): State<Shared>, uri: Uri, headers: HeaderMap) -> Re
         }
     }
     builder.body(Body::from_stream(r.bytes_stream())).unwrap()
+}
+#[tauri::command]
+fn reader_lookup(kind: String, text: String, german: bool) -> Result<()> {
+    let lang = if german { "de" } else { "en" };
+    let mut url = match kind.as_str() {
+        "wiki" => Url::parse(&format!("https://{lang}.wikipedia.org/wiki/Special:Search")),
+        "define" => Url::parse(&format!(
+            "https://{lang}.wiktionary.org/wiki/Special:Search"
+        )),
+        "translate" => Url::parse("https://translate.google.com/"),
+        _ => return Err("Unknown lookup".into()),
+    }
+    .map_err(|e| e.to_string())?;
+    if text.len() > 4000 {
+        return Err("Selection too long".into());
+    }
+    if kind == "translate" {
+        url.query_pairs_mut()
+            .append_pair("sl", "auto")
+            .append_pair("tl", lang)
+            .append_pair("text", &text);
+    } else {
+        url.query_pairs_mut().append_pair("search", &text);
+    }
+    browse(url.as_str())
 }
 #[tauri::command]
 fn open_project(source: bool) -> Result<()> {
@@ -621,9 +651,85 @@ async fn phone_audio(state: tauri::State<'_, Shared>, payload: Value) -> Result<
         Err("Android only".into())
     }
 }
+#[tauri::command]
+async fn reader_speech(payload: Value) -> Result<Value> {
+    #[cfg(target_os = "android")]
+    return phone::call("readerSpeech", payload);
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = payload;
+        Err("Use system speech".into())
+    }
+}
+#[cfg(target_os = "android")]
+#[tauri::command]
+async fn reader_screen(
+    full: bool,
+    awake: bool,
+    reader: Option<bool>,
+    volume_pages: Option<bool>,
+    lock_rotation: Option<bool>,
+    status: Option<bool>,
+    brightness: Option<u8>,
+    haptic: Option<bool>,
+) -> Result<()> {
+    phone::call(
+        "screen",
+        json!({"full":full,"awake":awake,"reader":reader.unwrap_or(false),"volumePages":volume_pages.unwrap_or(false),"lockRotation":lock_rotation.unwrap_or(false),"status":status.unwrap_or(false),"brightness":brightness.unwrap_or(0),"haptic":haptic.unwrap_or(false)}),
+    )?;
+    Ok(())
+}
+
+#[cfg(windows)]
+fn reader_power(awake: bool) -> u32 {
+    use windows_sys::Win32::System::Power::{
+        ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED, SetThreadExecutionState,
+    };
+    let flags = if awake {
+        ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED
+    } else {
+        ES_CONTINUOUS
+    };
+    unsafe { SetThreadExecutionState(flags) }
+}
+
+#[cfg(windows)]
+#[tauri::command]
+fn reader_screen(
+    window: tauri::WebviewWindow,
+    awake: bool,
+    full: bool,
+    reader: Option<bool>,
+) -> Result<()> {
+    static PRIOR: std::sync::Mutex<Option<bool>> = std::sync::Mutex::new(None);
+    {
+        let mut prior = PRIOR.lock().map_err(|e| e.to_string())?;
+        let current = window.is_fullscreen().map_err(|e| e.to_string())?;
+        let target = if reader.unwrap_or(false) {
+            prior.get_or_insert(current);
+            full
+        } else {
+            prior.take().unwrap_or(current)
+        };
+        if target != current {
+            window.set_fullscreen(target).map_err(|e| e.to_string())?;
+        }
+    }
+    // Execution state belongs to a thread. Set and clear it on the same
+    // long-lived UI thread, never on an arbitrary async runtime worker.
+    window
+        .run_on_main_thread(move || {
+            if reader_power(awake) == 0 {
+                eprintln!("Windows could not update the reader power request");
+            }
+        })
+        .map_err(|e| e.to_string())
+}
+
 fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool {
     tauri::generate_handler![
         open_project,
+        reader_lookup,
         #[cfg(windows)]
         taskbar::thumbnail,
         updates::check_update,
@@ -636,6 +742,8 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool {
         offline,
         api,
         catalog,
+        reader_speech,
+        reader_screen,
         item_details,
         admin::manage,
         storage::storage,

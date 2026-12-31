@@ -24,6 +24,11 @@ export type Connection = {
 };
 export type Chapter = { start: number; end: number; title: string };
 export type Book = {
+  libraryId?: string;
+  numTracks?: number;
+  isbn?: string;
+  asin?: string;
+  ebookFormat?: string;
   needsDetails?: boolean;
   language?: string;
   tracks: Track[];
@@ -45,8 +50,15 @@ export type Book = {
   episodes?: Book[];
   sample?: string;
 };
-export type Group = { name: string; books: Book[]; description?: string };
+export type Group = {
+  libraryId?: string;
+  name: string;
+  books: Book[];
+  description?: string;
+};
 export type Progress = {
+  ebookLocation?: string;
+  ebookProgress?: number;
   id?: string;
   hideFromContinueListening?: boolean;
   currentTime: number;
@@ -56,6 +68,8 @@ export type Progress = {
 };
 export type Mark = { libraryItemId: string; time: number; title: string };
 export type Library = {
+  incomplete?: boolean;
+  ebooks?: Book[];
   books: Book[];
   all: Book[];
   groups: Record<string, Group[]>;
@@ -132,6 +146,10 @@ function normalize(item: any, media: string, split = resolver()): Book {
     d.authors?.map((a: any) => a.name) ??
     (d.author ? [d.author] : split.authors(d.authorName || "Unknown author"));
   const book: Book = {
+    numTracks: m.numTracks,
+    isbn: d.isbn,
+    asin: d.asin,
+    ebookFormat: (m.ebookFormat || m.ebookFile?.ebookFormat)?.toLowerCase(),
     needsDetails: item.mediaType !== "podcast" && !Array.isArray(m.tracks),
     id: item.id,
     key: item.id,
@@ -232,20 +250,38 @@ function asGroups(rows: any[], index: Map<string, Book>, key: string): Group[] {
   }));
 }
 export async function loadLists(
-  id: string,
   kind: "Collections" | "Playlists",
   library: Library,
 ) {
-  const lists = await api("libraries/" + id + "/" + kind.toLowerCase());
-  library.groups[kind] = asGroups(
-    lists.results,
-    new Map(library.all.map((b) => [b.key, b])),
-    kind,
-  );
+  const ids = [...new Set(library.all.map((b) => b.libraryId).filter(Boolean))];
+  const index = new Map(library.all.map((b) => [b.key, b]));
+  library.groups[kind] = (
+    await Promise.all(
+      ids.map(async (libraryId) => {
+        const lists = await api(
+          "libraries/" + libraryId + "/" + kind.toLowerCase(),
+        );
+        return asGroups(lists.results, index, kind).map((group) => ({
+          ...group,
+          libraryId,
+        }));
+      }),
+    )
+  ).flat();
 }
 function build(books: Book[], user: any): Library {
+  const ebooks = books.filter((b) => b.ebookFormat);
+  books = books.filter(
+    (b) =>
+      b.duration > 0 ||
+      b.tracks.length ||
+      b.episodes ||
+      Number(b.numTracks) > 0 ||
+      !!b.sample,
+  );
   const all = books.flatMap((b) => b.episodes || [b]);
   return {
+    ebooks,
     books,
     all,
     username: user.username,
@@ -286,7 +322,6 @@ function withCovers(books: Book[], prefix: string): Book[] {
 }
 export async function library(
   c: Connection,
-  id: string,
   partial: (lib: Library, cached?: boolean) => void,
   current: () => boolean,
 ): Promise<Library> {
@@ -302,68 +337,92 @@ export async function library(
     result.groups.Playlists = asGroups(playlists.results, index, "Playlists");
     return result;
   }
-  const page = (page: number) =>
-    invoke<{ total: number; results: any[] }>("catalog", { id, page });
-  const userInfo = c.initialUser;
+  const initial = c.initialUser;
   c.initialUser = undefined;
-  const firstPage = page(0);
-  const account = userInfo ? Promise.resolve(userInfo) : api("me");
-  const filterRequest = api("libraries/" + id + "/filterdata").catch(
-    () => ({}),
-  );
-  const key = catalogKey(c, id);
-  const cacheable = !!c.scope && c.remember !== false;
-  let early: Library | undefined;
-  let pending = true;
-  // Only authenticated sessions use disk metadata. Progress and bookmarks
-  // always come from this login, even when the catalog request is stalled.
-  if (cacheable && userInfo) {
-    void Promise.resolve()
-      .then(() => get<Book[]>(key, catalogs()))
-      .then((saved) => {
-        if (!pending || !current() || !saved?.length) return;
-        early = build(withCovers(saved, c.media), userInfo);
-        partial(early, true);
-      })
-      .catch(() => {});
+  const account = initial ? Promise.resolve(initial) : api("me");
+  const snapshots = new Map<string, Book[]>();
+  let shared: Library | undefined;
+  let queued = false;
+  let complete = false;
+  function combine(user: any) {
+    const unique = new Map<string, Book>();
+    for (const { id } of c.libraries)
+      for (const b of snapshots.get(id) || [])
+        if (!unique.has(b.id)) unique.set(b.id, b);
+    const result = build([...unique.values()], user);
+    if (shared) {
+      result.progress = shared.progress;
+      result.marks = shared.marks;
+    }
+    shared = result;
+    return result;
   }
-  const [first, user] = await Promise.all([firstPage, account]).finally(() => {
+  async function source({ id }: Connection["libraries"][number]) {
+    const page = (page: number) =>
+      invoke<{ total: number; results: any[] }>("catalog", { id, page });
+    const key = catalogKey(c, id);
+    const cacheable = !!c.scope && c.remember !== false;
+    function publish(books: Book[], user: any, cached = false) {
+      if (!current()) return;
+      for (const b of books) {
+        b.libraryId = id;
+        for (const episode of b.episodes || []) episode.libraryId = id;
+      }
+      snapshots.set(id, books);
+      if (
+        !queued &&
+        (cached || c.libraries.length > 1 || books.length < total)
+      ) {
+        queued = true;
+        setTimeout(() => {
+          queued = false;
+          if (!complete && current()) partial(combine(user), cached);
+        }, 16);
+      }
+    }
+    let pending = true,
+      total = 0;
+    if (cacheable && initial)
+      void Promise.resolve()
+        .then(() => get<Book[]>(key, catalogs()))
+        .then((saved) => {
+          if (pending && saved?.length)
+            publish(withCovers(saved, c.media), initial, true);
+        })
+        .catch(() => {});
+    const firstPage = page(0);
+    const filters = api("libraries/" + id + "/filterdata").catch(() => ({}));
+    const [first, user] = await Promise.all([firstPage, account]);
+    const split = resolver(
+      (await Promise.race([
+        filters,
+        new Promise((resolve) => setTimeout(() => resolve({}), 150)),
+      ])) || {},
+    );
+    const convert = (r: any) => normalize(r, c.media, split);
     pending = false;
-  });
-  const filters = await Promise.race([
-    filterRequest,
-    new Promise((resolve) => setTimeout(() => resolve({}), 150)),
-  ]);
-  const split = resolver(filters || {});
-  const convert = (r: any) => normalize(r, c.media, split);
-  const books: Book[] = first.results.map(convert);
-  if (books.length && books.length < first.total && !early && current()) {
-    early = build(books.slice(), user);
-    partial(early);
+    total = first.total;
+    const books = first.results.map(convert);
+    if (books.length && books.length < total && !snapshots.has(id))
+      publish(books, user);
+    for (let n = 1; current() && books.length < total; n++) {
+      const next = await page(n);
+      if (!next.results.length) throw Error("Incomplete library");
+      books.push(...next.results.map(convert));
+    }
+    publish(books, user);
+    if (cacheable && current())
+      setTimeout(() => {
+        if (current())
+          void set(key, withCovers(books, ""), catalogs()).catch(() => {});
+      }, 0);
   }
-  for (
-    let n = 1;
-    books.length && current() && books.length < first.total;
-    n++
-  ) {
-    const next = await page(n);
-    if (!next.results.length) break;
-    books.push(...next.results.map(convert));
-  }
-  const result = build(books, user);
-  if (early) {
-    result.marks = early.marks;
-    result.progress = early.progress;
-  }
-  if (cacheable && books.length >= first.total && current()) {
-    // Start the optional write after the UI has had a chance to paint.
-    setTimeout(() => {
-      if (current())
-        void Promise.resolve()
-          .then(() => set(key, withCovers(books, ""), catalogs()))
-          .catch(() => {});
-    }, 0);
-  }
+  const done = await Promise.allSettled(c.libraries.map(source));
+  complete = true;
+  const failed = done.find((r) => r.status === "rejected");
+  if (failed && !snapshots.size) throw failed.reason;
+  const result = combine(await account);
+  result.incomplete = !!failed;
   return result;
 }
 export const sampleConnection: Connection = {

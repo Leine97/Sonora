@@ -318,12 +318,6 @@ nav {
 nav .logo {
   margin: 0 10px 24px;
 }
-nav select {
-  padding: 11px 9px;
-  margin: 0 4px 17px;
-  font-weight: 550;
-  min-height: 40px;
-}
 nav button {
   justify-content: flex-start;
   gap: 14px;
@@ -334,6 +328,28 @@ nav button {
   padding: 0 14px;
   border-radius: 9px;
   overflow: hidden;
+}
+nav .media-switch {
+  display:grid;
+  grid-template-columns: 1.18fr 1fr;
+  flex-shrink:0;
+  gap:3px;
+  padding:3px;
+  margin:0 0 16px;
+  border:1px solid var(--line);
+  background:#18191c;
+  border-radius:12px;
+}
+nav .media-switch button {
+  justify-content:center;
+  min-height:34px;
+  padding:0 3px;
+  font-size:clamp(12px,0.94vw,13.5px);
+  font-weight:600;
+}
+nav .media-switch button[aria-pressed=true] {
+  background:var(--green);
+  color:#14210e;
 }
 nav button:hover,
 .icon:hover,
@@ -1118,9 +1134,6 @@ sup {
   }
   nav .logo {
     margin-bottom: 12px;
-  }
-  nav select {
-    margin-bottom: 10px;
   }
   header {
     height: 65px;

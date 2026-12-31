@@ -1,6 +1,6 @@
 {
   "name": "sonora",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Windows and Android player for Audiobookshelf",
   "main": "index.js",
   "scripts": {
@@ -15,10 +15,17 @@
   "type": "module",
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/literata": "^6.0.3",
+    "@fontsource-variable/lora": "^6.0.2",
+    "@fontsource-variable/merriweather": "^6.0.2",
+    "@fontsource/atkinson-hyperlegible": "^6.0.1",
+    "@fontsource/literata": "^6.0.3",
+    "@fontsource/opendyslexic": "^6.0.1",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "foliate-js": "https://codeload.github.com/johnfactotum/foliate-js/tar.gz/78914aef4466eb960965702401634c2cb348e9b1",
     "hls.js": "^1.7.5",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.96.0",
@@ -28,6 +35,7 @@
     "vite": "^7.3.8"
   },
   "devDependencies": {
+    "fflate": "^0.8.4",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3"
   }

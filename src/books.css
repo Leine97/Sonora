@@ -1,0 +1,1068 @@
+.bookHub,
+.bookReader,
+.bookDetail {
+  --accent: var(--green);
+}
+.bookHub {
+  padding-bottom: 42px;
+}
+.bookStrip,
+.bookActions,
+.bookSort,
+.bookHeading,
+.resumeBook,
+.bookGroups button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bookStrip {
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 2px 12px;
+}
+.bookSort select,
+.readerPanel select {
+  background: #ffffff0d;
+  white-space: nowrap;
+  min-width: max-content;
+  border-radius: 22px;
+  padding: 10px 16px;
+  font-weight: 550;
+}
+.bookHeading {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+  margin: 22px 0 12px;
+}
+.bookStrip {
+  align-items: flex-start;
+  gap: 20px;
+  scroll-snap-type: x proximity;
+}
+.seriesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(182px, 1fr));
+  gap: 26px 22px;
+}
+.seriesTile {
+  min-width: 0;
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  align-self: start;
+  gap: 5px;
+  border-radius: 10px;
+}
+.seriesTile strong {
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.seriesTile small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.volumeStack {
+  display: grid;
+  align-items: center;
+  isolation: isolate;
+  margin-bottom: 9px;
+}
+.volumeStack .bookCover {
+  width: 76%;
+  grid-area: 1/1;
+  box-shadow: 3px 4px 12px #0007;
+}
+.volumeStack .bookCover:first-child {
+  z-index: 2;
+}
+.volumeStack .bookCover:nth-child(2) {
+  z-index: 1;
+  transform: translateX(17%) scale(0.94);
+  filter: brightness(0.8);
+}
+.volumeStack .bookCover:nth-child(3) {
+  transform: translateX(37%) scale(0.88);
+  filter: brightness(0.65);
+}
+.seriesTile:is(:hover, :focus-visible) strong {
+  color: var(--green);
+}
+@media (max-width: 650px) {
+  .seriesGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 14px;
+  }
+}
+.bookGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 22px 18px;
+}
+.bookTile {
+  display: block;
+  text-align: left;
+  align-self: start;
+  scroll-snap-align: start;
+}
+.bookStrip .bookTile {
+  flex: 0 0 clamp(136px, 12vw, 180px);
+}
+.bookCover {
+  display: grid;
+  position: relative;
+  place-items: center;
+  aspect-ratio: 2/3;
+  width: 100%;
+  isolation: isolate;
+  border-radius: 5px 10px 10px 5px;
+  overflow: hidden;
+  background: linear-gradient(145deg, #415847, #1d2723);
+  box-shadow: 0 6px 12px #0003;
+}
+.bookCover:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to right,
+    #0003,
+    transparent 2%,
+    #fff2 3%,
+    #0002 4%,
+    transparent 6%
+  );
+  pointer-events: none;
+}
+.bookCover span {
+  padding: 10%;
+  color: #e6efdc;
+  text-align: center;
+  font: 600 1.3em Georgia;
+  overflow-wrap: anywhere;
+}
+.bookCover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  inset: 0;
+}
+.bookTile b,
+.bookTile small {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  margin-top: 11px;
+}
+.bookTile small,
+.bookDetail small,
+.bookDetail p,
+.bookGroups small {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 4px;
+  line-height: 1.55;
+}
+.bookTile > span:last-child {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--accent);
+  margin-top: 5px;
+  font-size: 12px;
+}
+.bookSort {
+  justify-content: space-between;
+  margin: 10px 0 20px;
+}
+.bookSort select {
+  margin-left: auto;
+}
+.resumeBook {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  background: linear-gradient(115deg, #294136, #19201e 72%);
+  padding: 20px 26px;
+  gap: 24px;
+  border-radius: 18px;
+  margin: 12px 0;
+}
+.resumeBook .bookCover {
+  width: 96px;
+  flex-shrink: 0;
+}
+.resumeBook > svg {
+  margin-left: auto;
+  color: var(--accent);
+}
+.resumeBook > div {
+  min-width: 0;
+}
+.resumeBook small,
+.bookAuthor,
+.bookAuthor:hover {
+  color: var(--accent);
+}
+.resumeBook h2,
+.bookDetail h2 {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.resumeBook progress {
+  display: block;
+  height: 6px;
+  max-width: 100%;
+  width: 240px;
+}
+.bookGroups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+  margin: 15px 0;
+}
+.bookGroups button,
+.bookGroups h2 {
+  justify-content: space-between;
+  text-align: left;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+.bookDetail {
+  width: min(650px, 95vw);
+  max-height: 90dvh;
+  background: #1a1b1f;
+  color: white;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 32px;
+}
+.bookDetail[open] {
+  display: grid;
+  grid-template-columns: 32% 1fr;
+  gap: 24px;
+  align-items: start;
+}
+.bookDetail::backdrop {
+  background: #000b;
+  backdrop-filter: blur(8px);
+}
+.bookDetail > .icon {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.bookDetail small {
+  display: block;
+  padding-right: 24px;
+}
+.bookActions {
+  margin: 20px 0;
+  flex-wrap: wrap;
+}
+.bookReader {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  color-scheme: light;
+}
+.bookPage {
+  position: absolute;
+  inset: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 22px);
+  user-select: text;
+}
+.bookPage foliate-view {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.readerTop,
+.readerBottom,
+.readerSelection,
+.readerPanel {
+  position: absolute;
+  background: #1b1c20;
+  color: #f8f8fa;
+  color-scheme: dark;
+  box-shadow: 0 6px 32px #0003;
+  border: 1px solid #ffffff12;
+}
+.readerTop,
+.readerBottom > div,
+.readerPanel > div,
+.readerPanel label,
+.readerSelection,
+.readerPanel form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.readerTop,
+.readerBottom {
+  width: min(94%, 760px);
+  left: 50%;
+  translate: -50%;
+  border-radius: 18px;
+  padding: 7px 12px;
+}
+.readerTop {
+  top: calc(env(safe-area-inset-top) + 12px);
+}
+.readerTop b,
+.readerBottom small {
+  margin: 0 auto 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.readerBottom {
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+}
+.readerBottom input,
+.readerPanel input:not([type="checkbox"]) {
+  flex: 1;
+  min-width: 0;
+}
+.bookReader button:not(.primary, .bookFooter, .readerShade) {
+  padding: 8px;
+  min-height: 40px;
+  min-width: 40px;
+  border-radius: 12px;
+}
+.bookReader svg {
+  width: 20px;
+  height: 20px;
+}
+.bookReader button:hover:not(.readerShade, .paperSample) {
+  background: #ffffff12;
+}
+.bookFooter {
+  position: absolute;
+  bottom: env(safe-area-inset-bottom);
+  font-size: 12px;
+  opacity: 0.65;
+  width: 100%;
+  padding: 5px;
+}
+.readerLoad {
+  display: grid;
+  position: absolute;
+  inset: 30% 10%;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.readerShade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #0003;
+}
+.readerPanel {
+  top: calc(env(safe-area-inset-top) + 78px);
+  right: max(3%, (100% - 760px)/2);
+  width: min(94%, 400px);
+  max-height: calc(
+    100dvh - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+  padding: 20px;
+  border-radius: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.readerPanel h2 {
+  font-size: 19px;
+  margin: 0;
+}
+.readerPanel > div:first-child {
+  margin-bottom: 14px;
+}
+.readerPanel label {
+  margin: 0;
+  flex-direction: row;
+  min-height: 50px;
+  border-bottom: 1px solid var(--line);
+}
+.bookHub small {
+  letter-spacing: normal;
+  font-weight: 450;
+}
+.readerPanel select,
+.bookSort select {
+  appearance: none;
+  padding-right: 32px;
+  background: #ffffff0d
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23ddd' stroke-width='1.6'/%3E%3C/svg%3E")
+    right 10px center no-repeat;
+}
+.readerPanel form input,
+.readerPanel textarea {
+  padding: 12px;
+  background: #ffffff10;
+  border-radius: 12px;
+  color: white;
+  border: none;
+  width: 100%;
+  user-select: text;
+}
+.readerPanel textarea {
+  min-height: 110px;
+  margin-bottom: 12px;
+}
+.readerPanel .readerRow {
+  width: 100%;
+  justify-content: flex-start;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.readerRow small {
+  display: block;
+  color: var(--muted);
+}
+.readerSelection {
+  bottom: 25%;
+  left: 50%;
+  translate: -50%;
+  border-radius: 20px;
+  padding: 10px;
+}
+.bookReader .readerSelection button[style] {
+  border-radius: 50%;
+  min-width: 26px;
+  min-height: 26px;
+}
+@media (max-width: 650px) {
+  .bookGrid {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 16px 12px;
+  }
+  .bookStrip .bookTile {
+    flex-basis: 116px;
+  }
+  .resumeBook {
+    gap: 16px;
+    padding: 16px;
+  }
+  .resumeBook .bookCover {
+    width: 72px;
+  }
+  .resumeBook h2 {
+    font-size: 18px;
+  }
+  .resumeBook > svg {
+    display: none;
+  }
+  .bookDetail[open] {
+    grid-template-columns: 1fr;
+    padding: 20px;
+    text-align: center;
+  }
+  .bookDetail .bookCover {
+    width: 120px;
+    justify-self: center;
+  }
+  .bookDetail small {
+    padding: 0;
+  }
+  .bookActions {
+    justify-content: center;
+  }
+  .readerTop {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .readerTop b {
+    display: none;
+  }
+  .readerPanel {
+    padding: 14px;
+  }
+}
+.bookLists {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.bookLists label,
+.bookLists form {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+  gap: 10px;
+}
+.bookLists form input {
+  border-radius: 8px;
+  background: #ffffff0b;
+  padding: 10px;
+  flex: 1;
+}
+.bookLists form button,
+.readerNextBook {
+  color: var(--accent);
+}
+.readerTop b,
+.readerBottom small {
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.readerPanel[data-panel="appearance"] {
+  padding: 14px 20px 10px;
+  background: #191a1e;
+}
+.bookReader:has([data-panel="appearance"]) .readerBottom {
+  visibility: hidden;
+}
+.readerPanel .readingTabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  background: #101114;
+  border-radius: 13px;
+  padding: 4px;
+}
+.bookReader .readerPanel .readingTabs button {
+  color: #b6b9c1;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 36px;
+  border-radius: 10px;
+  padding: 4px;
+}
+.bookReader .readerPanel .readingTabs button[aria-pressed="true"] {
+  background: var(--green);
+  color: #15210c;
+}
+.readingOptions {
+  padding: 10px 0;
+}
+.readingOptions .paperOptions {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  padding: 8px 3px 12px;
+}
+.readerPanel .paperOptions .paperSample {
+  font: 20px Georgia;
+  min-height: 44px;
+  border: 1px solid #ffffff20;
+}
+.paperSample[aria-pressed="true"] {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.readerPanel .readingOptions label {
+  font-size: 14px;
+  min-height: 52px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.readingOptions label:last-child {
+  border-bottom: 0;
+}
+.readerPanel .readingSlider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0;
+  padding: 10px 0 4px;
+  border: 0;
+}
+.readingSlider output {
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+  font-weight: 600;
+}
+.readerPanel .readingSlider input[type="range"] {
+  grid-column: 1/-1;
+  width: 100%;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: linear-gradient(
+      to right,
+      var(--green) var(--fill),
+      #44464e var(--fill)
+    )
+    center/100% 4px no-repeat;
+}
+.readingSlider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--green);
+}
+.readerPanel input[role="switch"] {
+  appearance: none;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  border: 0;
+  border-radius: 20px;
+  padding: 3px;
+  margin: 0;
+  background: #474952;
+  cursor: pointer;
+}
+.readerPanel input[role="switch"]::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fafafa;
+}
+.readerPanel input[role="switch"]:checked {
+  background: var(--green);
+}
+.readerPanel input[role="switch"]:checked::before {
+  transform: translateX(16px);
+  background: #17210f;
+}
+.readingScope {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+}
+.readerPanel .readingScope label {
+  border: 0;
+  cursor: pointer;
+  font-weight: 500;
+  flex-direction: row-reverse;
+  text-align: left;
+}
+.readingScope button {
+  color: #b6b9c1;
+  font-size: 13px;
+  gap: 6px;
+}
+.readingScope button svg {
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 650px), (max-height: 540px) {
+  .readingTabs + .readingOptions {
+    min-height: 268px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .bookReader:has([data-panel="appearance"]) .bookFooter,
+  .bookReader:has([data-panel="appearance"]) .readerTop {
+    visibility: hidden;
+  }
+  .readerPanel[data-panel="appearance"] {
+    top: auto;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    right: 50%;
+    translate: 50%;
+    max-height: calc(
+      100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    );
+    padding: 12px 16px 8px;
+  }
+  .readerPanel .readingScope label,
+  .readingScope button {
+    font-size: 12px;
+  }
+}
+
+.bookFooter {
+  display: grid;
+  align-items: center;
+  min-height: 23px;
+  padding: 4px 5%;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}
+.bookFooter span:nth-child(2) {
+  text-align: center;
+}
+.bookFooter span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bookFooter span:first-child {
+  text-align: left;
+}
+.bookFooter span:last-child {
+  text-align: right;
+}
+.readerClock {
+  position: absolute;
+  top: calc(4px + env(safe-area-inset-top));
+  left: 50%;
+  translate: -50%;
+  font-size: 12px;
+  opacity: 0.78;
+  pointer-events: none;
+}
+.bookReader:has(.readerClock) .bookPage {
+  top: calc(20px + env(safe-area-inset-top));
+}
+.readerLight,
+.paperGrain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.paperGrain {
+  opacity: 0.085;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23n)' d='M0 0h170v170H0z'/%3E%3C/svg%3E");
+}
+.readerGuide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.readerGuide button {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  translate: 0 -50%;
+  touch-action: none;
+  pointer-events: auto;
+  color: inherit;
+  font-size: 22px;
+}
+.readerPanel .readingOptions .readerRow,
+.bookReader .readerPanel .readerRow {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  overflow-wrap: anywhere;
+  gap: 6px;
+  min-height: 44px;
+}
+.readingOptions .readerRow svg {
+  width: 16px;
+  opacity: 0.7;
+}
+.readerPanel .readingOptions input:not([type="range"], [type="checkbox"]) {
+  flex: none;
+  width: auto;
+  max-width: 48%;
+}
+.readerPanel .readingOptions input[type="color"] {
+  height: 32px;
+  width: 62px;
+  padding: 2px;
+}
+.bookReader .readerPanel .colorGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px 8px;
+  padding: 4px 0 16px;
+}
+.colorGrid div {
+  text-align: center;
+  min-width: 0;
+}
+.colorGrid button {
+  width: 100%;
+  font: 21px Georgia;
+}
+.colorGrid small {
+  display: block;
+  margin-top: 6px;
+}
+.readerPanel .filePick {
+  display: grid;
+  gap: 10px;
+  padding-block: 12px;
+}
+.readerPanel .filePick input[type="file"] {
+  max-width: 100%;
+  width: 100%;
+  font-size: 12px;
+}
+.bookReader .readerPanel .wordActions,
+.nameTags,
+.illustrations,
+.profileRow {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.profileRow {
+  flex-wrap: nowrap;
+}
+.readerPanel .extract,
+.readerPanel blockquote {
+  max-height: 20vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+}
+.readerPanel .wordActions button,
+.nameTags button {
+  background: #ffffff09;
+  font-size: 13px;
+}
+.illustrations img {
+  max-width: 94px;
+  max-height: 120px;
+}
+.readerImage {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: #111;
+}
+.readerImage button {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  background: #222;
+  color: white;
+}
+.readerImage img {
+  max-width: none;
+  object-fit: contain;
+  min-height: 100%;
+}
+.timelineTrack {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+}
+.chapterTicks {
+  position: absolute;
+  inset: 50% 9px auto;
+  pointer-events: none;
+  z-index: 1;
+}
+.chapterTicks i,
+.chapterTicks b {
+  position: absolute;
+  width: 2px;
+  height: 7px;
+  top: -3px;
+  background: #1119;
+}
+.chapterTicks b {
+  height: 6px;
+  width: 6px;
+  border-radius: 50%;
+  top: -12px;
+}
+.flip {
+  overflow: hidden;
+  text-align: center;
+  pointer-events: none;
+}
+.flip > div {
+  overflow: hidden;
+  margin: auto;
+}
+.readerBottom > .flip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  translate: -50%;
+  background: #191a1e;
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow: 0 6px 24px #0004;
+}
+.flip small {
+  display: block;
+  margin-top: 5px;
+}
+.pageGrid,
+.comicGrid > section {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.readerPanel[data-panel="pages"] {
+  max-height: 76dvh;
+}
+.comicViewport {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  touch-action: pan-x pan-y;
+  container-type: size;
+}
+.comicViewport > section {
+  min-height: 100%;
+  align-content: center;
+}
+.comicViewport > section > button[data-i],
+.comicGrid button[data-i] {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  color: inherit;
+}
+.comicGrid button[aria-current="true"] {
+  outline: 2px solid var(--green);
+}
+.comicFrame {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  margin: auto;
+}
+.comicFrame img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  max-width: none;
+}
+.readingCalendar {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  max-width: 500px;
+  margin: 20px 0;
+  background: #191a1e;
+}
+.readingCalendar > div,
+.readingCalendar label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.readingCalendar section {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  gap: 6px;
+  padding: 8px 0;
+}
+.readingCalendar section span {
+  padding: 8px 0;
+  border-radius: 8px;
+  background: #ffffff08;
+}
+@media (max-width: 650px), (max-height: 540px) {
+  .readerPanel .readingTabs + .readingOptions {
+    min-height: min(396px, calc(100dvh - 220px));
+  }
+  .readerPanel .readingTabs + .readingOptions label {
+    min-height: 46px;
+  }
+  .readerPanel .readingTabs + .readingOptions .readingSlider {
+    padding-top: 6px;
+  }
+  .readerPanel .readingTabs + .readingOptions .readerRow {
+    min-height: 42px;
+  }
+  .readerSelection {
+    gap: 4px;
+    max-width: 96vw;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+  }
+}
+@media (max-width: 360px) {
+  .readerTop {
+    padding-inline: 3px;
+  }
+  .bookReader .readerTop button[title] {
+    min-width: 32px;
+    padding: 6px;
+  }
+}
+
+.pageFold {
+  position: absolute;
+  inset: 0 auto 0 39%;
+  width: 22%;
+  pointer-events: none;
+}
+
+.bookReader:has(.readerPanel) .readerBottom,
+.bookReader:has(.readerPanel) .bookFooter {
+  visibility: hidden;
+}
+.readerPanel .readingSlider input:focus-visible {
+  outline: none;
+}
+.readingSlider input:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 3px #191a1e,
+    0 0 0 5px var(--green);
+}
+
+.readingNumbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 500px;
+  margin: 12px 0;
+}
+.readingNumbers > div {
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 14px 6px;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  text-align: center;
+}
+.readingNumbers b {
+  font-size: clamp(17px, 4vw, 23px);
+}
+.readingNumbers small {
+  font-size: 12px;
+  line-height: 1.28;
+  color: var(--muted);
+}
+.readingCalendar progress {
+  width: 100%;
+  height: 7px;
+  display: block;
+  margin: 10px 0;
+  accent-color: var(--green);
+}
+.bookHub .readingCalendar label {
+  flex-direction: row;
+  font-size: 12px;
+}
+.readingCalendar > div:first-child button {
+  min-width: 36px;
+  min-height: 36px;
+}

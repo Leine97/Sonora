@@ -56,7 +56,7 @@ jobs:
           $env:RUSTFLAGS = "--remap-path-prefix=$HOME=/build/home --remap-path-prefix=$PWD=/build/sonora"
           cargo test --release --locked --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
           if ($LASTEXITCODE) { throw "Rust tests failed" }
-          foreach ($test in 'layout','mobile','android-resume','favorites','updates','account-layout') {
+          foreach ($test in 'layout','mobile','android-resume','favorites','updates','account-layout','books','listening') {
             node "tests/$test.mjs"
             if ($LASTEXITCODE) { throw "$test failed" }
           }

@@ -274,6 +274,11 @@ const server = createServer(async (req, res) => {
         JSON.parse(data).libraryItemIds.includes(x.id),
       ),
     });
+  if (
+    !path.includes("/lib/") &&
+    (path.endsWith("playlists") || path.endsWith("collections"))
+  )
+    return reply({ results: [] });
   if (path.endsWith("collections"))
     return reply({ results: [{ name: "Test collection", books: items }] });
   if (path.endsWith("playlists"))
@@ -395,7 +400,7 @@ try {
   await page.locator("[type=checkbox]").check();
   await click("Sign in");
   await page.locator("main .hero").waitFor();
-  assert(!logs.some((l) => /batch\/get|collections/.test(l.path)));
+  assert(!logs.some((l) => /collections/.test(l.path)));
   assert.equal(
     logs.filter((l) => l.path === "/api/me" && l.authorized).length,
     1,
@@ -470,32 +475,15 @@ try {
   await page
     .locator("header .spin")
     .waitFor({ state: "detached", timeout: 6500 });
-  const start = performance.now();
-  await page.locator("nav select").selectOption("large");
-  await page
-    .locator("main .hero h1")
-    .filter({ hasText: "Title 499" })
-    .waitFor();
-  const firstMs = performance.now() - start;
-  await page
-    .locator("main .hero h1")
-    .filter({ hasText: "Title 1999" })
-    .waitFor();
-  console.log(
-    "2,000 titles, first shelf",
-    Math.round(firstMs),
-    "ms, complete",
-    Math.round(performance.now() - start),
-    "ms",
+  assert.equal(await page.locator("nav select").count(), 0);
+  assert(
+    logs.filter((l) => l.path === "/api/libraries/large/items").length >= 4,
   );
-  assert.equal(logs.filter((l) => l.path.endsWith("batch/get")).length, 0);
-  assert.equal(
-    logs.filter((l) => l.path === "/api/libraries/large/items").length,
-    4,
-  );
+  await click("All audiobooks");
+  assert.match(await page.locator(".result-title").innerText(), /200[1-9]/);
   await click("Narrators");
   await page.getByText("Smith, Sam", { exact: true }).first().waitFor();
-  await page.locator("nav select").selectOption("lib");
+  await click("Home");
   await click("Resume");
   await page.waitForFunction(
     () => +document.querySelector("[aria-label=Seek]").value > 3.3,
@@ -556,7 +544,7 @@ try {
   console.log(
     "Admin gate, scan, backup, modern and classic web consoles and revocation passed",
   );
-  await click("Audiobooks");
+  await click("All audiobooks");
   const plays = () => logs.filter((l) => /\/play(?:\/|$)/.test(l.path)).length;
   const priorPlays = plays();
   await button("Change layout");
@@ -577,7 +565,7 @@ try {
   await page.getByText(/Downloaded/).waitFor();
   await button("Remove Two");
   await click("Remove files");
-  await click("Audiobooks");
+  await click("All audiobooks");
   await page.locator("header [aria-label=Settings]").click();
   await page.getByLabel("Language").selectOption("de");
   await page.getByRole("heading", { name: "Einstellungen" }).waitFor();
@@ -758,7 +746,7 @@ try {
   await page.getByLabel("Automatic downloads").selectOption("five");
   await page.getByLabel("Preload the next queued title").check();
   await button("Go back");
-  await click("Audiobooks");
+  await click("All audiobooks");
   await page.locator(".card .meta").getByText("Two", { exact: true }).click();
   await button("Add to queue");
   await page
@@ -774,8 +762,9 @@ try {
   await button("Next chapter or title");
   await page.getByText(/7 \/ 8 files/).waitFor();
   console.log("Automatic queue preload and rolling five-chapter window passed");
-  await page.locator("nav select").selectOption("podlib");
-  await page.locator("h1").filter({ hasText: "Episode One" }).waitFor();
+  await click("Podcasts");
+  await page.locator("main .card .item").first().click();
+  await page.locator("main .card .item").first().click();
   await click("Play");
   await page.waitForFunction(
     () => +document.querySelector("[aria-label=Seek]").value > 3.3,

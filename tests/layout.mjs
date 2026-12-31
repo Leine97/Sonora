@@ -71,7 +71,7 @@ try {
         .evaluate((el) => el === document.activeElement),
     );
     await page.keyboard.press("Escape");
-    await click("Audiobooks");
+    await click("All audiobooks");
     await check("main,.tools,.grid");
     await page.keyboard.press("Control+k");
     await page.keyboard.type("quiet orbit");

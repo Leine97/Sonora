@@ -7,7 +7,14 @@ import { Admin } from "./Admin";
 import { DownloadView, DownloadActions } from "./DownloadView";
 import { downloads as cache } from "./downloads";
 import { Settings, SpeedControl } from "./Settings";
-import { ArrowDownToLine, Info } from "lucide-react";
+import BookLibrary, { type ReadingGroup } from "./Books";
+import {
+  editions,
+  ebook,
+  sync as syncReading,
+  type Book as Ebook,
+} from "./bookStore";
+import { BookOpen, ArrowDownToLine, Info } from "lucide-react";
 import React, {
   useMemo,
   useLayoutEffect,
@@ -20,6 +27,9 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  NotebookPen,
+  PanelsTopLeft,
+  Podcast,
   House,
   LibraryBig,
   Layers3,
@@ -81,6 +91,7 @@ import {
 import mobileStyles from "./mobile.css?inline";
 import { android, compact as phoneLayout } from "./android";
 import { Menu, Ellipsis, ChevronUp } from "lucide-react";
+const Reader = React.lazy(() => import("./Reader"));
 // Keep phone styles out of the small, resizable Windows mini player.
 if (android || !isTauri()) {
   const style = document.createElement("style");
@@ -474,6 +485,7 @@ function App() {
   );
 }
 type View = {
+  selection?: ReadingGroup;
   name: string;
   group?: Group;
   book?: Book;
@@ -484,6 +496,19 @@ type View = {
     count: number;
     scroll: number;
   };
+};
+const ebookNav = {
+  Home: House,
+  Library: BookOpen,
+  Series: Layers3,
+  Collections: GalleryVerticalEnd,
+  Authors: Users,
+  Genres: Tags,
+  Comics: PanelsTopLeft,
+  Favorites: Heart,
+  History,
+  "Reading stats": ChartColumn,
+  Notebook: NotebookPen,
 };
 const nav = {
   Home: House,
@@ -603,14 +628,24 @@ function Shell({
       warn(String(e));
     }
   }
-  const [lib, choose] = useState(
-    c.libraries.find((x) => x.id === localStorage.library) || c.libraries[0],
-  );
+  const hasLibraries = c.libraries.length > 0;
+  const [reading, read] = useState<Ebook>();
   const [data, setData] = useState<Library>(),
     [loading, load] = useState(false),
     [slow, setSlow] = useState(false),
     [error, warn] = useState(""),
     [notice, message] = useState("");
+  const paired = useMemo(
+    () =>
+      editions(
+        data?.books || [],
+        (data?.ebooks || []).map((x) => ebook(x, data?.progress[x.id])),
+      ),
+    [data],
+  );
+  const companion = (x: Book) =>
+    paired.text.get(x.id) ??
+    (x.ebookFormat ? ebook(x, data?.progress[x.id]) : undefined);
   const [undo, setUndo] = useState<(() => void) | undefined>();
   function tell(text: string, action?: () => void) {
     message(text);
@@ -637,6 +672,12 @@ function Shell({
       delete window.sonoraTransport;
     };
   }, [!!data, p.book, p.playing, p.busy, german()]);
+  const modeKey = "sonora.mode:" + (c.scope || "preview");
+  const [mode, setMode] = useState(() => localStorage.getItem(modeKey));
+  const ebooks =
+    !!c.media &&
+    (mode === "ebooks" ||
+      (!mode && !!data?.ebooks?.length && !data.books.length));
   const [history, path] = useState<View[]>([
       { name: c.offline ? "Downloads" : "Home" },
     ]),
@@ -653,10 +694,13 @@ function Shell({
     version = useRef(0);
   const [favorites] = useState(() => new Favorites(c));
   function syncFavorites(d: Library, token: number) {
-    if (!lib || !c.media || c.offline || lib.id === "offline") return;
+    if (!c.media || c.offline) return;
     const current = () => version.current === token;
-    void favorites
-      .sync(lib.id, d, current)
+    void Promise.all(
+      [...new Set(d.all.map((x) => x.libraryId))].map(
+        (id) => id && favorites.sync(id, d, current),
+      ),
+    )
       .then(() => {
         if (current()) draw();
       })
@@ -665,18 +709,18 @@ function Shell({
       });
   }
   const refresh = async () => {
-    if (!lib) return;
+    if (!hasLibraries) return;
     const token = ++version.current;
     p.scope = c.scope || "preview";
-    const lastLibrary = "last-library:" + p.scope;
-    if (!c.offline) localStorage.setItem(lastLibrary, lib.id);
-    const queueKey =
-      "queue:" +
-      p.scope +
-      ":" +
-      (c.offline
-        ? localStorage.getItem(lastLibrary) || localStorage.library
-        : lib.id);
+    const queueKey = "queue:" + p.scope + ":combined";
+    if (localStorage.getItem(queueKey) === null) {
+      const last =
+        localStorage.getItem("last-library:" + p.scope) ||
+        localStorage.library ||
+        c.libraries[0]?.id;
+      const previous = localStorage.getItem("queue:" + p.scope + ":" + last);
+      if (previous) localStorage.setItem(queueKey, previous);
+    }
     if (p.queueKey !== queueKey) {
       p.queueKey = queueKey;
       p.offlineKeys = undefined;
@@ -719,7 +763,6 @@ function Shell({
           }
         : await library(
             c,
-            lib.id,
             (partial, cached) => {
               if (token !== version.current || data) return;
               bookmarks.merge(partial);
@@ -741,7 +784,13 @@ function Shell({
               tell("Bookmarks saved locally. Refresh to retry.");
           });
         setData(d);
-        if (!c.offline && c.media)
+        if (d.incomplete)
+          warn(
+            german()
+              ? "Einige Bibliotheken konnten nicht geladen werden."
+              : "Some libraries could not be loaded. Refresh to retry.",
+          );
+        if (!d.incomplete && !c.offline && c.media)
           void cache
             .reconcile(d.all, d.progress)
             .then(() => {
@@ -769,22 +818,17 @@ function Shell({
       }
     }
   };
+  const wasOffline = useRef(c.offline);
   useEffect(() => {
-    if (!c.offline && lib?.id === "offline") {
-      choose(
-        c.libraries.find((x) => x.id === localStorage.library) ||
-          c.libraries[0],
-      );
-      warn("");
-      tell("Back online");
-    }
-  }, [c]);
+    if (wasOffline.current && !c.offline) tell("Back online");
+    wasOffline.current = c.offline;
+  }, [c.offline]);
   useEffect(() => {
     refresh();
     return () => {
       version.current++;
     };
-  }, [lib]);
+  }, [c]);
   useEffect(() => {
     if (notice) {
       const t = setTimeout(() => tell(""), undo ? 8000 : 2600);
@@ -807,6 +851,16 @@ function Shell({
   useEffect(() => {
     if (!p.book && artwork) expand(false);
   }, [artwork, p.book]);
+  useEffect(() => {
+    if (c.offline || !data?.ebooks?.length) return;
+    const retry = () => {
+      for (const x of data.ebooks || [])
+        void syncReading(c, x.id).catch(() => {});
+    };
+    retry();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [c, data]);
   const v = history.at(-1)!,
     view = query ? "Search" : v.name,
     b = query ? undefined : v.book,
@@ -833,14 +887,15 @@ function Shell({
     listFail(false);
     if (
       !data ||
-      !lib ||
+      !hasLibraries ||
+      ebooks ||
       loading ||
       data.groups[view] ||
       !(view === "Collections" || view === "Playlists")
     )
       return;
     let cancelled = false;
-    loadLists(lib.id, view, data)
+    loadLists(view, data)
       .then(() => {
         if (!cancelled) draw();
       })
@@ -850,8 +905,8 @@ function Shell({
     return () => {
       cancelled = true;
     };
-  }, [data, lib, view, loading, retry]);
-  const podcast = lib?.mediaType === "podcast";
+  }, [data, hasLibraries, ebooks, view, loading, retry]);
+
   function reset() {
     expand(false);
     setBrowse(false);
@@ -861,9 +916,34 @@ function Shell({
     more(60);
     main.current?.scrollTo(0, 0);
   }
+  function switchMode(next: boolean) {
+    if (next === ebooks) {
+      setBrowse(false);
+      return;
+    }
+    const value = next ? "ebooks" : "audio";
+    localStorage.setItem(modeKey, value);
+    setMode(value);
+    reset();
+    show("");
+    setMenu(null);
+    path([{ name: c.offline ? "Downloads" : "Home" }]);
+  }
+  function browseBooks(name: string, selection: ReadingGroup) {
+    reset();
+    path((h) => [...h.slice(-40), { name, selection }]);
+  }
   function go(name: string, group?: Group, book?: Book) {
     reset();
-    if (v.name === name && !group && !book && !v.group && !v.book) return;
+    if (
+      v.name === name &&
+      !group &&
+      !book &&
+      !v.group &&
+      !v.book &&
+      !v.selection
+    )
+      return;
     path((h) => [...h.slice(-40), { name, group, book }]);
   }
   function settings() {
@@ -918,6 +998,13 @@ function Shell({
   useEffect(() => {
     p.updateTimer();
     window.sonoraBack = () => {
+      const dialog = document.querySelector(
+        ".bookReader[open],.bookDetail[open]",
+      );
+      if (dialog) {
+        dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+        return true;
+      }
       if (resetBook) askReset(undefined);
       else if (menu) setMenu(null);
       else if (panel) show("");
@@ -933,7 +1020,11 @@ function Shell({
   });
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (
+        e.defaultPrevented ||
+        document.querySelector(".bookReader[open],.bookDetail[open]")
+      )
+        return;
       if (e.key === "Escape" && phoneLayout() && !resetBook) {
         window.sonoraBack?.();
         return;
@@ -1301,6 +1392,7 @@ function Shell({
         }}
       >
         <strong>{x.title}</strong>
+        {companion(x) && action(<BookOpen />, "Read", () => read(companion(x)))}
         {complete || busy
           ? action(
               complete ? <Check /> : <ArrowDownToLine />,
@@ -1368,7 +1460,10 @@ function Shell({
         <button className="item" onClick={() => open(x)}>
           <Cover b={x} badge />
           <div className="meta">
-            <strong>{x.title}</strong>
+            <strong>
+              {companion(x) && <BookOpen size={13} />}
+              {x.title}
+            </strong>
             <span>
               {number && (german() ? "Band " : "Vol. ") + number + " · "}
               {x.author}
@@ -1545,6 +1640,12 @@ function Shell({
           )}
           <div className="actions">
             {playButton(x)}
+            {companion(x) && (
+              <button className="secondary" onClick={() => read(companion(x))}>
+                <BookOpen />
+                {tr("Read")}
+              </button>
+            )}
             <button
               className="mobile-only icon"
               aria-label={tr("More")}
@@ -1646,6 +1747,43 @@ function Shell({
     );
   }
   function content() {
+    if (
+      ebooks &&
+      (view === "Search" ||
+        view === "Downloads" ||
+        Object.hasOwn(ebookNav, view))
+    ) {
+      if (!data)
+        return (
+          <p>
+            {tr(
+              loading
+                ? "Loading your library…"
+                : "Could not load this library. Try refreshing.",
+            )}
+          </p>
+        );
+      return (
+        <BookLibrary
+          key={JSON.stringify([view, v.selection?.label])}
+          s={c}
+          data={data}
+          query={query}
+          page={view}
+          selection={query ? undefined : v.selection}
+          navigate={browseBooks}
+          audio={paired.audio}
+          listen={(x) => {
+            switchMode(false);
+            open(x);
+          }}
+          pause={() => {
+            if (p.playing) p.toggle();
+          }}
+          warn={(e) => tell(String(e))}
+        />
+      );
+    }
     if (view === "About") return <About />;
     if (view === "Settings")
       return (
@@ -1655,7 +1793,9 @@ function Shell({
             c.media ? data?.username || c.username || "" : tr("Preview")
           }
           admin={admin}
-          navigate={go}
+          navigate={(name) =>
+            go(ebooks && name === "Downloads" ? "Audio downloads" : name)
+          }
           logout={() => logout().catch((e) => warn(String(e)))}
         />
       );
@@ -1664,14 +1804,15 @@ function Shell({
       return (
         <Statistics c={c} d={data} cover={(b) => <Cover b={b} />} open={open} />
       );
-    if (view === "Downloads" && c.media)
+    if ((view === "Downloads" || view === "Audio downloads") && c.media)
       return (
         <>
           {data && cache.enabled && <Travel d={data} />}
           <DownloadView open={open} />
         </>
       );
-    if (!lib) return <p>{tr("No libraries are available to this account.")}</p>;
+    if (!hasLibraries)
+      return <p>{tr("No libraries are available to this account.")}</p>;
     if (!data)
       return (
         <div>
@@ -1788,6 +1929,8 @@ function Shell({
           )
         : (
             {
+              Library: books.filter((b) => !b.episodes && !b.episode),
+              Podcasts: books.filter((b) => b.episodes || b.episode),
               Favorites: all.filter((x) => favorites.has(x.key)),
               History: recent,
               Bookmarks: all.filter((x) => !x.episode && marks(x)?.length),
@@ -1820,13 +1963,7 @@ function Shell({
         <h1 className="result-title">
           {g?.name && g.name !== view
             ? g.name
-            : tr(
-                view === "Library"
-                  ? podcast
-                    ? "Podcasts"
-                    : "Audiobooks"
-                  : view,
-              )}{" "}
+            : tr(view === "Library" ? "Audiobooks" : view)}{" "}
           <sub>{n}</sub>
         </h1>
         {view === "Bookmarks" && (
@@ -2085,27 +2222,33 @@ function Shell({
       )}
       <nav className={browse ? "visible" : ""} inert={overlay}>
         <Logo />
-        <select
-          aria-label={tr("Library")}
-          value={lib?.id}
-          onChange={(e) => {
-            localStorage.library = e.target.value;
-            choose(c.libraries[e.target.selectedIndex]);
-            setData(undefined);
-            reset();
-            path([{ name: "Home" }]);
-          }}
-        >
-          {c.libraries.map((l) => (
-            <option key={l.id} value={l.id}>
-              {c.media ? l.name : tr(l.name)}
-            </option>
-          ))}
-        </select>
-        {Object.entries(nav).map(([name, I], i) => (
+        {c.media && (
+          <div
+            className="media-switch"
+            role="group"
+            aria-label={tr("Media type")}
+          >
+            <button aria-pressed={!ebooks} onClick={() => switchMode(false)}>
+              {tr("Audiobooks")}
+            </button>
+            <button aria-pressed={ebooks} onClick={() => switchMode(true)}>
+              {tr("Ebooks")}
+            </button>
+          </div>
+        )}
+        {Object.entries(ebooks ? ebookNav : nav).map(([name, I]) => (
           <React.Fragment key={name}>
-            {i === 2 && <small>{tr("EXPLORE")}</small>}
-            {i === 8 && <small>{tr("YOUR SHELF")}</small>}
+            {!ebooks && name === "Series" && books.some((b) => b.episodes) && (
+              <button
+                className={view === "Podcasts" ? "selected" : ""}
+                onClick={() => go("Podcasts")}
+              >
+                <Podcast />
+                {tr("Podcasts")}
+              </button>
+            )}
+            {name === "Series" && <small>{tr("EXPLORE")}</small>}
+            {name === "Favorites" && <small>{tr("YOUR SHELF")}</small>}
             <button
               className={view === name ? "selected" : ""}
               onClick={() => go(name)}
@@ -2113,9 +2256,9 @@ function Shell({
               <I />
               {tr(
                 name === "Library"
-                  ? podcast
-                    ? "Podcasts"
-                    : "Audiobooks"
+                  ? ebooks
+                    ? "All books"
+                    : "All audiobooks"
                   : name,
               )}
             </button>
@@ -2127,7 +2270,7 @@ function Shell({
             onClick={() => go("Downloads")}
           >
             <ArrowDownToLine />
-            {tr("Downloads")} {cache.jobs.length || ""}
+            {tr("Downloads")} {!ebooks && (cache.jobs.length || "")}
           </button>
         )}
         <div className="spacer" />
@@ -2154,7 +2297,11 @@ function Shell({
             <input
               aria-label={tr("Search")}
               placeholder={tr(
-                phoneLayout() ? "Search" : "Search titles, authors, series…",
+                phoneLayout()
+                  ? "Search"
+                  : ebooks
+                    ? "Search ebooks, authors, series…"
+                    : "Search titles, authors, series…",
               )}
               ref={input}
               value={query}
@@ -2209,6 +2356,20 @@ function Shell({
             <Settings2 />
           </Icon>
         </header>
+        {reading && (
+          <React.Suspense fallback={null}>
+            <Reader
+              key={reading.Id}
+              s={c}
+              book={reading}
+              pause={() => {
+                if (p.playing) p.toggle();
+              }}
+              read={read}
+              close={() => read(undefined)}
+            />
+          </React.Suspense>
+        )}
         <main ref={main} hidden={nowPlaying}>
           {content()}
         </main>
@@ -2226,7 +2387,7 @@ function Shell({
           className={view === "Library" ? "active" : ""}
           onClick={() => go("Library")}
         >
-          <LibraryBig />
+          {ebooks ? <BookOpen /> : <LibraryBig />}
           {tr("Library")}
         </button>
         <button

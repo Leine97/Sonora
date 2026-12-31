@@ -48,6 +48,7 @@ export class Favorites {
   sync(libraryId: string, library: Library, current: () => boolean) {
     const task = this.queue.then(async () => {
       if (!current()) return;
+      const titles = library.all.filter((b) => b.libraryId === libraryId);
       const response = await api("libraries/" + libraryId + "/playlists");
       if (!current()) return;
       const lists: Playlist[] = response.results;
@@ -62,7 +63,7 @@ export class Favorites {
       const changes = new Map<string, boolean>();
       const add: Entry[] = [],
         remove: Entry[] = [];
-      for (const book of library.all) {
+      for (const book of titles) {
         const wanted = this.pending.get(book.key);
         if (wanted === undefined) continue;
         changes.set(book.key, wanted);
@@ -100,7 +101,7 @@ export class Favorites {
           throw Error("Playlist change not confirmed");
         if (this.pending.get(id) === wanted) this.pending.delete(id);
       }
-      for (const { key } of library.all) {
+      for (const { key } of titles) {
         if (this.pending.has(key)) continue;
         if (confirmed.has(key)) this.saved.add(key);
         else this.saved.delete(key);
@@ -108,13 +109,16 @@ export class Favorites {
       this.persist();
       // Keep the playlist view coherent without replacing unrelated server lists.
       if (library.groups.Playlists) {
-        const group = library.groups.Playlists.find((g) => g.name === "Fav");
-        const index = new Map(library.all.map((b) => [b.key, b]));
+        const group = library.groups.Playlists.find(
+          (g) => g.libraryId === libraryId && g.name === "Fav",
+        );
+        const index = new Map(titles.map((b) => [b.key, b]));
         const books = (result?.items || []).flatMap(
           (item) => index.get(keyOf(item)) || [],
         );
         if (group) group.books = books;
-        else if (result) library.groups.Playlists.push({ name: "Fav", books });
+        else if (result)
+          library.groups.Playlists.push({ name: "Fav", books, libraryId });
       }
     });
     this.queue = task.catch(() => {});

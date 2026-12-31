@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/Leine97/Sonora/releases/tag/v0.6.0)
+
+- Browse audiobooks and ebooks separately across libraries and open matching editions.
+- Read EPUB, PDF and CBZ files offline on Windows and Android.
+- Customize fonts, colors, spacing and fullscreen controls with saved reading profiles.
+- Tap the footer to switch between time remaining, page number and location.
+- Bookmark pages, highlight passages, keep notes and track daily reading goals.
+
 ## [0.5.0](https://github.com/Leine97/Sonora/releases/tag/v0.5.0)
 
 - Resume with optional smart rewind, position history and a saved queue.

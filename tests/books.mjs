@@ -1,0 +1,518 @@
+import { preview } from "vite";
+import { chromium } from "playwright";
+import { zipSync, strToU8 } from "fflate";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+const srv = await preview({ preview: { host: "127.0.0.1", port: 0 } });
+const browser = await chromium.launch({ channel: "chrome" });
+const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+p.setDefaultTimeout(4500);
+const errors = [];
+p.on("pageerror", (e) => {
+  errors.push(e.message);
+  console.log(String(e).slice(0, 200));
+});
+p.on("console", (e) => {
+  if (e.type() === "error") console.log(e.text().slice(0, 180));
+});
+const shot = async (n) => {
+  if (process.env.SONORA_PREVIEW)
+    await p.screenshot({
+      path: join(process.env.SONORA_PREVIEW, "books-" + n + ".jpg"),
+    });
+};
+try {
+  const epub = Buffer.from(
+    zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(
+        '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
+      ),
+      "package.opf": strToU8(
+        '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>North</dc:title><dc:identifier id="id">north</dc:identifier><dc:language>en</dc:language></metadata><manifest><item href="a.xhtml" id="a" media-type="application/xhtml+xml"/><item href="b.xhtml" id="b" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>',
+      ),
+      "a.xhtml": strToU8(
+        '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>North</title></head><body><h1>The last train</h1>' +
+          Array.from(
+            { length: 80 },
+            (_, n) =>
+              "<p>Along the northern shore, the light was changing. The last train slipped into the station and came to a stop by the old footbridge. " +
+              n +
+              "</p>",
+          ).join("") +
+          "</body></html>",
+      ),
+      "b.xhtml": strToU8(
+        '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>South</title></head><body><h1>South</h1><p>A lighthouse in the distance.</p></body></html>',
+      ),
+    }),
+  );
+  const img = Buffer.from(
+    await p.evaluate(
+      () =>
+        document.createElement("canvas").toDataURL("image/jpeg").split(",")[1],
+    ),
+    "base64",
+  );
+  const cbz = Buffer.from(zipSync({ "1.jpg": img, "2.jpg": img }));
+  const pdf = await p.pdf();
+  const fixtures = { epub, cbz, pdf };
+  await p.addInitScript(() => {
+    window.isTauri = true;
+    window.sent = [];
+    window.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: "main" } },
+      transformCallback: () => 1,
+      invoke: async (cmd, args) => {
+        if (cmd === "api" && args.path.endsWith("/playlists"))
+          return { results: [] };
+        if (cmd === "check_update") return null;
+        if (cmd === "connect" && localStorage.simulateOffline)
+          return {
+            offline: true,
+            scope: "test",
+            username: "Alex",
+            server: "https://example.invalid",
+            media: location.origin,
+            libraries: [
+              { id: "offline", name: "On this PC", mediaType: "book" },
+            ],
+          };
+        if (cmd === "connect")
+          return {
+            server: "https://example.invalid",
+            media: location.origin,
+            scope: "test",
+            username: "Alex",
+            download: true,
+            libraries: [
+              { id: "shelf", name: "Books", mediaType: "book" },
+              { id: "second", name: "Audiobooks", mediaType: "book" },
+              { id: "pod", name: "Shows", mediaType: "podcast" },
+            ],
+            initialUser: {
+              username: "Alex",
+              mediaProgress: [
+                { libraryItemId: "epub", currentTime: 42, duration: 200 },
+              ],
+            },
+          };
+        if (cmd === "catalog" && args.id === "pod")
+          return {
+            total: 1,
+            results: [
+              {
+                id: "show",
+                mediaType: "podcast",
+                media: {
+                  metadata: { title: "Show" },
+                  episodes: [{ id: "ep1", title: "Episode", duration: 20 }],
+                },
+              },
+            ],
+          };
+        if (cmd === "catalog" && args.id === "second")
+          return {
+            total: 2,
+            results: [
+              {
+                id: "audio",
+                mediaType: "book",
+                media: { metadata: { title: "Speech" }, numTracks: 1 },
+              },
+              {
+                id: "pdf",
+                mediaType: "book",
+                media: { metadata: { title: "Paper" }, ebookFormat: "pdf" },
+              },
+            ],
+          };
+        if (cmd === "catalog")
+          return {
+            total: 2,
+            results: ["epub", "cbz"].map((id, n) => ({
+              id,
+              mediaType: "book",
+              media: {
+                ebookFormat: id,
+                duration: n ? 0 : 200,
+                metadata: {
+                  title: ["North", "Beyond", "Paper"][n],
+                  authorName: "Anna Hill",
+                  seriesName: "Coast #" + (n + 1),
+                },
+              },
+            })),
+          };
+        if (cmd === "api" && args.method === "PATCH")
+          window.sent.push([args.path, args.body]);
+        return [];
+      },
+    };
+  });
+  await p.route("**/api/items/*/cover", (r) =>
+    r.fulfill({ body: img, contentType: "image/jpeg" }),
+  );
+  let requests = 0;
+  await p.route("**/api/items/*/ebook", (r) => {
+    requests++;
+    return r.fulfill({ body: fixtures[r.request().url().split("/").at(-2)] });
+  });
+  const csp = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8")).app
+    .security.csp;
+  await p.route(srv.resolvedUrls.local[0], async (r) =>
+    r.fulfill({
+      contentType: "text/html",
+      body: readFileSync("dist/index.html"),
+      headers: { "Content-Security-Policy": csp },
+    }),
+  );
+  await p.goto(srv.resolvedUrls.local[0]);
+  const click = (selector) => p.locator(selector).first().click();
+  await click("nav button:has-text('Podcasts')");
+  assert.equal(
+    await p
+      .locator("main .card .meta strong")
+      .allTextContents()
+      .then((x) => x.join()),
+    "Show",
+  );
+  await click("nav button:has-text('All audiobooks')");
+  assert.equal(await p.locator("nav select").count(), 0);
+  assert.deepEqual(
+    (await p.locator("main .card .meta strong").allTextContents()).sort(),
+    ["North", "Speech"],
+  );
+  await click("nav button:has-text('Ebooks')");
+  await p.locator(".bookTile").first().waitFor();
+  await p.waitForTimeout(350);
+  await shot("home");
+  await click("nav button:has-text('Series')");
+  await p.locator(".seriesTile").waitFor();
+  assert.equal(await p.locator(".volumeStack img").count(), 2);
+  await p.waitForFunction(() =>
+    [...document.querySelectorAll(".volumeStack img")].every(
+      (i) => i.naturalWidth > 0,
+    ),
+  );
+  await p.locator(".volumeStack img").first().dispatchEvent("error");
+  await p.waitForFunction(
+    () => document.querySelectorAll(".volumeStack img").length === 1,
+  );
+  assert.match(await p.locator(".volumeStack img").getAttribute("src"), /cbz/);
+  await click(".seriesTile");
+  await p.locator(".bookGrid .bookTile").first().waitFor();
+  assert.deepEqual(await p.locator(".bookGrid .bookTile b").allTextContents(), [
+    "North",
+    "Beyond",
+  ]);
+  assert.equal(
+    await p.locator("nav button:has-text('Narrators'),.bookTabs").count(),
+    0,
+  );
+  await click("nav button:has-text('Authors')");
+  await click(".bookGroups button:has-text('Anna Hill')");
+  await p.locator(".bookGrid .bookTile").first().waitFor();
+  assert.equal(await p.locator(".bookGrid .bookTile").count(), 2);
+  await click("header [aria-label='Go back']");
+  await p.locator(".bookGroups").waitFor();
+  await p.locator("header input").fill("Speech");
+  await p.locator(".bookHub h1:has-text('Search')").waitFor();
+  assert.equal(await p.locator(".bookTile,.card").count(), 0);
+  await click(".media-switch button:has-text('Audiobooks')");
+  await p.locator("nav button:has-text('Narrators')").waitFor();
+  assert.equal(await p.locator(".bookHub").count(), 0);
+  assert.equal(await p.locator("header input").inputValue(), "");
+  await click(".media-switch button:has-text('Ebooks')");
+  await click(".bookTile:has-text('North')");
+  await p.locator(".bookLists input").fill("Road trip");
+  await p.locator(".bookLists input").press("Enter");
+  await p
+    .locator(".bookLists label")
+    .getByText("Road trip")
+    .or(p.locator(".bookLists label:has-text('Road trip')"))
+    .first()
+    .waitFor();
+  await click(".bookActions [title='Download']");
+  await p.locator(".bookActions [title='Remove download']").waitFor();
+  await click(".bookActions .primary");
+  await p.locator(".bookFooter").waitFor();
+  assert.equal(
+    await p.evaluate(() =>
+      document
+        .querySelector("foliate-view")
+        .renderer.getContents()[0]
+        .doc.defaultView.frameElement.sandbox.contains("allow-scripts"),
+    ),
+    false,
+  );
+  const pos = () =>
+    p.evaluate(() =>
+      JSON.parse(
+        localStorage[
+          Object.keys(localStorage).find((k) => k.startsWith("reading:"))
+        ],
+      ),
+    );
+  const first = await pos();
+  const indicator = p.locator(".bookFooter span").first();
+  await p.waitForFunction(() =>
+    document.querySelector(".bookFooter span").textContent.startsWith("9 min"),
+  );
+  assert.match(await indicator.innerText(), /in chapter/);
+  await click(".bookFooter");
+  assert.match(await indicator.innerText(), /in book/);
+  await click(".bookFooter");
+  assert.match(await indicator.innerText(), /Page ≈ 1 \/ 9/);
+  for (let i = 0; i < 3; i++) await click(".bookFooter");
+  assert.match(await indicator.innerText(), /in chapter/);
+  assert.equal(first.cfi, (await pos()).cfi);
+
+  await p.keyboard.press("ArrowRight");
+  await p.waitForFunction(
+    (cfi) =>
+      JSON.parse(
+        localStorage[
+          Object.keys(localStorage).find((k) => k.startsWith("reading:"))
+        ],
+      ).cfi !== cfi,
+    first.cfi,
+  );
+  await shot("reading");
+  await p.waitForTimeout(300);
+  await p.mouse.click(640, 380);
+  await click(".readerTop [title='Bookmark']");
+  await p.evaluate(() => {
+    const doc = document
+      .querySelector("foliate-view")
+      .renderer.getContents()[0].doc;
+    const range = doc.createRange();
+    range.selectNodeContents(doc.querySelectorAll("p")[13]);
+    const selection = doc.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+
+  await click('.readerSelection button[title="Look up"]');
+  await click('.wordActions button:has-text("Vocabulary")');
+  await p.locator(".readerPanel input[type=file]").setInputFiles({
+    name: "words.tsv",
+    mimeType: "text/plain",
+    buffer: Buffer.from("train\trail vehicle"),
+  });
+  await p.getByText("1 entry", { exact: true }).waitFor();
+  await click(".readerPanel button[aria-label=Close]");
+  await p.evaluate(() => {
+    const doc = document
+      .querySelector("foliate-view")
+      .renderer.getContents()[0].doc;
+    const r = doc.createRange();
+    r.selectNodeContents(doc.querySelectorAll("p")[13]);
+    doc.getSelection().removeAllRanges();
+    doc.getSelection().addRange(r);
+  });
+  await click(".readerSelection button");
+  await p.evaluate(() =>
+    document
+      .querySelector("foliate-view")
+      .renderer.getContents()[0]
+      .doc.getSelection()
+      .removeAllRanges(),
+  );
+  assert.equal((await pos()).marks.length, 2);
+  await click(".readerTop [title='Appearance']");
+  await click(".paperSample:nth-child(2)");
+  await p.locator(".readerPanel input[type=range]").first().press("ArrowRight");
+  await p.waitForTimeout(300);
+  assert.equal(await p.locator(".readerLoad").count(), 0);
+
+  await click(".paperSample[aria-label=Sage]");
+  await p.waitForTimeout(300);
+  await shot("settings");
+  await click('.readingOptions button:has-text("Page colors")');
+  await p.waitForTimeout(180);
+  await shot("palette");
+  await click(".subBack");
+  await click('.readingOptions button:has-text("Reading profiles")');
+  await p.locator(".readerPanel form input").fill("Evening");
+  await p.locator(".readerPanel form input").press("Enter");
+  await click('.readerPanel button:has-text("Compact")');
+  await click('.readingOptions button:has-text("Reading profiles")');
+  await click('.readerPanel button:has-text("Evening")');
+  assert.equal(
+    await p
+      .locator(".paperSample[aria-label=Sage]")
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+
+  await click(".readingTabs button:has-text('Layout')");
+  const justify = p.getByRole("switch", { name: "Justify text" });
+  await justify.check();
+  assert.equal(
+    await p.evaluate(() => JSON.parse(localStorage["reader:test"]).justify),
+    true,
+  );
+  await click(".readingTabs button:has-text('Controls')");
+  await p.getByRole("switch", { name: "Right to left" }).waitFor();
+  await click(".readingTabs button:has-text('Layout')");
+  assert(await justify.isChecked());
+  await justify.uncheck();
+  await click(".readerPanel button");
+
+  await click('.readerTop [title="Reading tools"]');
+  await click('.readerPanel button:has-text("Page overview")');
+  await p.locator(".pageGrid foliate-view").first().waitFor();
+  await p.waitForTimeout(650);
+  await shot("preview");
+  await click(".readerPanel button");
+  await click(".readerTop [title='Search in book']");
+
+  await p.locator(".readerPanel form input").fill("lighthouse");
+  await p.getByRole("switch", { name: "Only up to this page" }).check();
+  await p.getByText("No results", { exact: true }).waitFor();
+  await p.getByRole("switch", { name: "Only up to this page" }).uncheck();
+  await click(".readerRow");
+  await p.waitForFunction(
+    () =>
+      document.querySelector("foliate-view").lastLocation.section.current === 1,
+  );
+  await p.keyboard.press("Escape");
+  await p.locator(".bookReader").waitFor({ state: "detached" });
+  assert.equal((await pos()).marks.length, 2);
+  assert.ok(
+    (await p.evaluate(() => window.sent)).some(
+      (x) =>
+        x[0] === "/api/me/progress/epub" &&
+        x[1].ebookLocation &&
+        Object.keys(x[1]).sort().join() === "ebookLocation,ebookProgress",
+    ),
+  );
+  await p.setViewportSize({ width: 390, height: 820 });
+  await p.context().setOffline(true);
+  await click(".resumeBook");
+  await p.locator(".bookFooter").waitFor();
+  assert.equal(
+    await p.evaluate(
+      () => document.querySelector("foliate-view").lastLocation.section.current,
+    ),
+    1,
+  );
+  assert.equal(requests, 1);
+  await p.keyboard.press("Escape");
+  await p.locator(".bookReader").waitFor({ state: "detached" });
+  assert.equal((await pos()).dirty, true);
+  await p.context().setOffline(false);
+  await p.waitForFunction(
+    () =>
+      !JSON.parse(
+        localStorage[
+          Object.keys(localStorage).find((k) => k.startsWith("reading:"))
+        ],
+      ).dirty,
+  );
+  await shot("phone");
+  for (const name of ["Beyond", "Paper"]) {
+    await click(".bookTile:has-text('" + name + "')");
+    await click(".bookActions .primary");
+    await p.locator(".bookFooter").waitFor();
+    if (name === "Beyond") {
+      await p.locator(".comicFrame img").first().waitFor();
+      await p.mouse.click(195, 380);
+      await click(".readerTop [title='Appearance']");
+      await click(".readingTabs button:has-text('Layout')");
+      await p.getByRole("switch", { name: "Vertical strip" }).check();
+      await p.locator(".comicViewport [data-i='1']").waitFor();
+      await p.getByRole("switch", { name: "Vertical strip" }).uncheck();
+      await click(".readerPanel button");
+    }
+    await p.keyboard.press("Escape");
+  }
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.evaluate(() => localStorage.setItem("language", "de"));
+  await p.reload();
+  await click("nav button:has-text('E-Books')");
+  await click("nav button:has-text('Sammlungen')");
+  await click(".bookGroups button:has-text('Road trip')");
+  await p.locator(".bookGrid .bookTile").first().waitFor();
+  assert.equal(await p.locator(".bookGrid .bookTile").count(), 1);
+  await p.evaluate(() => {
+    localStorage.simulateOffline = "1";
+    localStorage.language = "en";
+  });
+  await p.reload();
+  await click("nav button:has-text('Home')");
+  await click(".resumeBook");
+  await p.locator(".bookFooter").waitFor();
+  assert.equal(
+    await p.evaluate(
+      () => document.querySelector("foliate-view").lastLocation.section.current,
+    ),
+    1,
+  );
+  assert.equal(requests, 3);
+  await p.evaluate(() => {
+    localStorage.removeItem("simulateOffline");
+  });
+  await p.setViewportSize({ width: 390, height: 820 });
+  await p.addInitScript(() =>
+    Object.defineProperty(navigator, "userAgent", {
+      value: "Android SonoraAndroid",
+    }),
+  );
+  await p.reload();
+  await p.locator(".bookTile").first().waitFor();
+  await click(".dock button:has-text('More')");
+  await click(".media-switch button:has-text('Audiobooks')");
+  await p.locator("main .hero").waitFor();
+  await click(".dock button:has-text('More')");
+  await click(".media-switch button:has-text('Ebooks')");
+  await click(".dock button:has-text('Downloads')");
+  await p.locator(".bookGrid .bookTile:has-text('North')").waitFor();
+  assert.equal(await p.locator(".bookGrid .bookTile").count(), 1);
+  await click(".bookTile:has-text('North')");
+  await click(".bookActions .primary");
+  await p.locator(".bookFooter").waitFor();
+  await p.mouse.click(195, 385);
+  await click(".readerTop [title='Appearance']");
+  const tabs = p.locator(".readingTabs");
+  const y = (await tabs.boundingBox()).y;
+  for (const name of ["Layout", "Controls", "Text"]) {
+    await tabs.getByRole("button", { name }).click();
+    await p.waitForTimeout(250);
+    await shot("android-" + name);
+    if (name === "Controls") await p.getByLabel("Status bar").selectOption("1");
+
+    assert(Math.abs((await tabs.boundingBox()).y - y) < 1);
+    assert(
+      await p
+        .locator(".readerPanel")
+        .evaluate((el) => el.clientHeight === el.scrollHeight),
+    );
+  }
+
+  await click(".readerPanel button");
+  await p.mouse.click(195, 380);
+  await p.locator(".readerClock").waitFor();
+  await p.keyboard.press("ArrowLeft");
+  await p.waitForTimeout(700);
+  await shot("clock");
+  await click(".bookFooter");
+  await shot("bookTime");
+  await click(".bookFooter");
+  await shot("pageNumber");
+  assert.match(await indicator.innerText(), /Page ≈/);
+
+  assert.deepEqual(errors, []);
+  console.log(
+    "Books passed: EPUB paging, sandbox, search, paper theme, bookmark, offline resume, progress, phone, CBZ and PDF",
+  );
+} catch (e) {
+  await shot("error");
+  console.log((await p.locator("body").innerText()).slice(-400));
+  throw e;
+} finally {
+  await browser.close();
+  await srv.close();
+}
