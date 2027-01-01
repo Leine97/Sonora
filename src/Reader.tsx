@@ -425,6 +425,48 @@ export default function Reader({
     host.current!.append(v);
     const controller = new AbortController();
     const { signal } = controller;
+    if (android) {
+      // At a paginated iframe's edge Chromium can retarget a touch to the
+      // outer HTML element and omit the click. Only recover those lost taps.
+      const page = host.current!;
+      let start: Touch | undefined;
+      let startedAt = 0;
+      const reset = () => { start = undefined; };
+      const overPage = (point: Touch) =>
+        page.contains(document.elementFromPoint(point.clientX, point.clientY));
+      document.addEventListener("touchstart", (event) => {
+        reset();
+        if (event.target !== document.documentElement || event.touches.length !== 1) return;
+        const point = event.touches[0];
+        if (overPage(point)) {
+          start = point;
+          startedAt = event.timeStamp;
+        }
+      }, { signal, capture: true, passive: true });
+      document.addEventListener("touchmove", (event) => {
+        if (!start) return;
+        const point = event.touches[0];
+        if (event.touches.length !== 1 ||
+            Math.hypot(point.clientX - start.clientX, point.clientY - start.clientY) >= 8)
+          reset();
+      }, { signal, capture: true, passive: true });
+      document.addEventListener("touchcancel", reset, { signal, capture: true });
+      document.addEventListener("touchend", (event) => {
+        const first = start;
+        reset();
+        if (!first || event.timeStamp - startedAt > 450 || event.defaultPrevented || event.touches.length ||
+            event.changedTouches.length !== 1 || current.current.selection ||
+            current.current.panel || current.current.image) return;
+        const point = event.changedTouches[0];
+        if (point.identifier !== first.identifier || !overPage(point) ||
+            Math.hypot(point.clientX - first.clientX, point.clientY - first.clientY) >= 8) return;
+        const x = point.clientX / innerWidth;
+        const zone = current.current.prefs.zone / 100;
+        if (x >= zone && x <= 1 - zone) return;
+        event.preventDefault();
+        tap(x);
+      }, { signal, capture: true, passive: false });
+    }
     let noPosition = 0,
       timer = 0,
       last = Date.now(),

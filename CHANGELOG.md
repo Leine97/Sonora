@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.8.1](https://github.com/Leine97/Sonora/releases/tag/v0.8.1)
+
+- Fixed missed page turns when tapping the same screen edge repeatedly in the Android ebook reader.
+
 ## [0.8.0](https://github.com/Leine97/Sonora/releases/tag/v0.8.0)
 
 - The Windows player now uses a native interface. WebView2 starts only when you open an ebook.

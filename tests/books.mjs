@@ -750,6 +750,12 @@ try {
   };
   if (process.env.SONORA_PREVIEW)
     await phone.screenshot({path: join(process.env.SONORA_PREVIEW, "default.png")});
+  // Repeated taps next to the bezel can land on the outer document after
+  // pagination, even though elementFromPoint still returns the reader.
+  for (const [x, offset] of [[355, 1], [355, 2], [355, 3], [1, 2], [1, 1], [1, 0]]) {
+    await tap(x);
+    assert.equal(await pageNumber(), start + offset, `edge tap at ${x}`);
+  }
   await tap(250);
   assert.equal(await pageNumber(), start + 1);
   await tap(105);
