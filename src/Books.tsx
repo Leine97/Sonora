@@ -212,6 +212,7 @@ export default function BookLibrary({
   const [newName, nameShelf] = useState("");
   const filter = selection?.label || "";
   const focusList = selection?.ids;
+  const isHome = page === "Home" && !focusList;
   function toggleShelf(name: string, id: string) {
     const label = name.trim();
     if (!label || ["__proto__", "constructor", "prototype"].includes(label))
@@ -533,17 +534,14 @@ export default function BookLibrary({
   );
   return (
     <div className="bookHub">
-      <h1>
-        {filter ||
-          tr(
-            page === "Home"
-              ? "Ebooks"
-              : page === "Library"
-                ? "All books"
-                : page,
-          )}{" "}
-        {loading && <LoaderCircle className="spin" />}
-      </h1>
+      {isHome ? (
+        loading && !items.length && <LoaderCircle className="spin" />
+      ) : (
+        <h1>
+          {filter || tr(page === "Library" ? "All books" : page)}{" "}
+          {loading && <LoaderCircle className="spin" />}
+        </h1>
+      )}
       {error && (
         <p>
           <CloudOff />{" "}
@@ -552,7 +550,7 @@ export default function BookLibrary({
             : error}
         </p>
       )}
-      {page === "Home" && !focusList ? (
+      {isHome ? (
         <>
           {active && (
             <button className="resumeBook" onClick={() => read(active)}>

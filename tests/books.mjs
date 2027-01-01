@@ -195,6 +195,7 @@ try {
   );
   await click("nav button:has-text('Ebooks')");
   await p.locator(".bookTile").first().waitFor();
+  assert.equal(await p.locator(".bookHub h1").count(), 0);
   await p.waitForTimeout(350);
   assert.equal(await p.locator(".bookTile .lucide-headphones").count(), 0);
   await shot("home");
@@ -503,6 +504,7 @@ try {
   );
   await p.reload();
   await p.locator(".bookTile").first().waitFor();
+  assert.equal(await p.locator(".bookHub h1").count(), 0);
   const picker = p.locator("header .mode-picker");
   assert.equal(await picker.locator("[aria-pressed=true]").getAttribute("aria-label"), "Ebooks");
   await picker.getByRole("button", { name: "Audiobooks" }).click();

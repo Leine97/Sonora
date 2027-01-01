@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.6.8](https://github.com/Leine97/Sonora/releases/tag/v0.6.8)
+
+- Remove the extra Ebooks heading so both home screens start with your current book.
+
 ## [0.6.7](https://github.com/Leine97/Sonora/releases/tag/v0.6.7)
 
 - Extend the Android reader background behind the front camera while keeping text and controls clear.
