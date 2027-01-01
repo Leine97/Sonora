@@ -1840,6 +1840,7 @@ pub fn run(ui: Sonora) -> std::result::Result<(), slint::PlatformError> {
     }
     let state = Rc::new(RefCell::new(Browser::begin(&ui, None)));
     ui.show()?;
+    crate::placement::attach(&ui);
     state.borrow_mut().controls = ControlsState::attach(&ui);
     let weak = ui.as_weak();
     let s = state.clone();
@@ -1885,6 +1886,9 @@ pub fn run(ui: Sonora) -> std::result::Result<(), slint::PlatformError> {
         }
     });
     let result = slint::run_event_loop();
+    if ui.window().is_visible() {
+        crate::placement::save(&ui);
+    }
     timer.stop();
     let mut b = state2.borrow_mut();
     b.finish();

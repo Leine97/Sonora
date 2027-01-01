@@ -927,17 +927,8 @@ impl Browser {
             }
             "Menu" | "Favorite" | "Add" | "Play" if i >= self.data.items.len() => return Ok(true),
             "Mini" => {
-                let w = ui.window();
                 self.panel.clear();
-                if let Some(size) = self.previous.take() {
-                    a.set_mini(false);
-                    w.set_size(size)
-                } else {
-                    self.previous = Some(w.size());
-                    w.set_maximized(false);
-                    a.set_mini(true);
-                    w.set_size(slint::LogicalSize::new(660., 64.))
-                }
+                crate::placement::toggle(ui, &mut self.previous);
             }
             "Play all" | "Queue all" if !self.results.is_empty() => {
                 let play = what == "Play all";
@@ -1215,6 +1206,7 @@ impl Browser {
                         return self.interact(ui, "Select", 17);
                     }
                     "Update available" if id == 1 => {
+                        crate::placement::save(ui);
                         self.player.pause(&self.data);
                         self.send(Action::Update(self.update.clone()))?;
                         self.tell(&a, "Downloading update…")

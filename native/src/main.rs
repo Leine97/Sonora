@@ -14,6 +14,7 @@ mod controls;
 #[path = "../../src-tauri/src/audio_engine.rs"]
 mod engine;
 mod live;
+mod placement;
 mod playback;
 mod server;
 mod updates;
@@ -793,17 +794,8 @@ impl State {
                 }
             }
             "Mini" => {
-                let w = ui.window();
                 self.panel.clear();
-                if let Some(size) = self.previous_size.take() {
-                    a.set_mini(false);
-                    w.set_size(size)
-                } else {
-                    self.previous_size = Some(w.size());
-                    w.set_maximized(false);
-                    a.set_mini(true);
-                    w.set_size(slint::LogicalSize::new(660., 64.))
-                }
+                crate::placement::toggle(ui, &mut self.previous_size);
             }
             "Search" => {
                 ui.invoke_reset_scroll();
@@ -1033,7 +1025,12 @@ fn main() -> std::result::Result<(), slint::PlatformError> {
             s.borrow_mut().tick(&ui)
         }
     });
-    ui.run()?;
+    ui.show()?;
+    placement::attach(&ui);
+    slint::run_event_loop()?;
+    if ui.window().is_visible() {
+        placement::save(&ui);
+    }
     state.borrow().save();
     Ok(())
 }
