@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { android } from "./android";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { tr } from "./i18n";
 
 type Output = { id: string; label: string };
@@ -22,6 +23,12 @@ let outputs: Output[] = [];
 let hidden = false;
 let generation = 0;
 const changes = new EventTarget();
+const native = isTauri() && !android;
+const routes = new EventTarget();
+export const outputLabel = () => current.label;
+export function watchOutput(fn: () => void) {
+  routes.addEventListener("route", fn);
+}
 
 async function route(el: Sink) {
   const id = current.id;
@@ -52,32 +59,47 @@ export function connectOutput(el: Sink) {
 async function refresh() {
   const serial = ++generation;
   try {
-    const list = (await devices.enumerateDevices()).filter(
-      (d) =>
-        d.kind === "audiooutput" &&
-        d.deviceId !== "default" &&
-        d.deviceId !== "communications",
-    );
-    if (serial !== generation) return;
-    outputs = list
-      .filter((d) => d.deviceId && d.label)
-      .map((d) => ({ id: d.deviceId, label: d.label }));
-    hidden = !outputs.length || list.some((d) => !d.label);
+    if (native) {
+      const names = await invoke<string[]>("windows_audio", {
+        payload: { action: "outputs" },
+      });
+      if (serial !== generation) return;
+      outputs = [...new Set(names)].map((label) => ({ id: label, label }));
+      const migrated = outputs.find((d) => d.label === selected.label);
+      if (migrated && migrated.id !== selected.id) {
+        selected = migrated;
+        localStorage.setItem(key, JSON.stringify(selected));
+      }
+      hidden = false;
+    } else {
+      const list = (await devices.enumerateDevices()).filter(
+        (d) =>
+          d.kind === "audiooutput" &&
+          d.deviceId !== "default" &&
+          d.deviceId !== "communications",
+      );
+      if (serial !== generation) return;
+      outputs = list
+        .filter((d) => d.deviceId && d.label)
+        .map((d) => ({ id: d.deviceId, label: d.label }));
+      hidden = !outputs.length || list.some((d) => !d.label);
+    }
   } catch {
     if (serial !== generation) return;
-    hidden = true;
+    hidden = !native;
   }
   const next =
     outputs.find((d) => d.id === selected.id) ??
     (hidden && selected.id && !outputs.length ? selected : system);
   if (current.id !== next.id) {
     current = next;
+    routes.dispatchEvent(new Event("route"));
     await Promise.all([...players].map(route));
   } else current = next;
   changes.dispatchEvent(new Event("change"));
 }
-if (!android && typeof devices?.enumerateDevices === "function") {
-  devices.addEventListener?.("devicechange", refresh);
+if (native || (!android && typeof devices?.enumerateDevices === "function")) {
+  devices?.addEventListener?.("devicechange", refresh);
   if (selected.id) void refresh();
 }
 
@@ -85,7 +107,7 @@ export function OutputSetting() {
   const [, render] = useState(0);
   const [failed, fail] = useState(false);
   useEffect(() => {
-    if (android || !devices) return;
+    if (android || (!native && !devices)) return;
     const update = () => render((n) => n + 1);
     changes.addEventListener("change", update);
     void refresh();
@@ -93,8 +115,8 @@ export function OutputSetting() {
   }, []);
   if (
     android ||
-    !devices?.enumerateDevices ||
-    !HTMLMediaElement.prototype.setSinkId
+    (!native &&
+      (!devices?.enumerateDevices || !HTMLMediaElement.prototype.setSinkId))
   )
     return null;
   function choose(device: Output) {

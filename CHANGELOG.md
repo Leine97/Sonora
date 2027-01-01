@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.0](https://github.com/Leine97/Sonora/releases/tag/v0.7.0)
+
+- Sonora now plays audio through its own Windows audio session so you can control it separately in the volume mixer.
+- Choose a Windows output device without granting microphone access.
+- Use the native player for downloads, direct streams and transcoded audio, with pitch-preserving playback speed and voice controls.
+
 ## [0.6.9](https://github.com/Leine97/Sonora/releases/tag/v0.6.9)
 
 - Switch between Audiobooks and Books (Hörbücher and Bücher in German).

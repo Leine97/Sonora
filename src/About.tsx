@@ -79,7 +79,7 @@ export function About() {
             {tr("Open this link in your browser")} · {repo}
           </p>
         )}
-        <p>© 2026 Leine97 · GPL-3.0-only</p>
+        <p>© 2027 Leine97 · GPL-3.0-only</p>
         <p>
           {tr(
             "You may redistribute and modify Sonora under GNU GPL version 3. It comes without warranty.",

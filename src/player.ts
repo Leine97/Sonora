@@ -1,6 +1,8 @@
 import { options, read, rewind, atNight, type Point } from "./listening";
 import { connectOutput } from "./OutputSetting";
 import { android, AndroidAudio } from "./android";
+import { isTauri } from "@tauri-apps/api/core";
+import { WindowsAudio } from "./WindowsAudio";
 import { downloads as cache } from "./downloads";
 import type Hls from "hls.js";
 import {
@@ -30,7 +32,11 @@ type Session = {
   audioTracks: Track[];
   chapters: Chapter[];
 };
-const audio = android ? new AndroidAudio() : new Audio();
+const audio = android
+  ? new AndroidAudio()
+  : isTauri()
+    ? new WindowsAudio()
+    : new Audio();
 if (audio instanceof HTMLMediaElement) {
   audio.crossOrigin = "anonymous";
   connectOutput(audio);
@@ -165,7 +171,8 @@ class Player {
   }
   configure() {
     localStorage.setItem("listening", JSON.stringify(options));
-    if (audio instanceof AndroidAudio) audio.settings();
+    if (audio instanceof AndroidAudio || audio instanceof WindowsAudio)
+      audio.settings();
     else enhance(audio);
     this.fade();
     this.update();
@@ -380,7 +387,7 @@ class Player {
     setInterval(() => {
       if (this.playing) this.sync();
     }, 10000);
-    if (!android && navigator.mediaSession) {
+    if (audio instanceof HTMLMediaElement && navigator.mediaSession) {
       const handlers: Partial<
         Record<MediaSessionAction, MediaSessionActionHandler>
       > = {
@@ -501,7 +508,7 @@ class Player {
     this.stopAtBoundary = false;
     audio.removeAttribute("src");
     audio.load();
-    if (!android && navigator.mediaSession)
+    if (audio instanceof HTMLMediaElement && navigator.mediaSession)
       navigator.mediaSession.metadata = null;
     this.book = undefined;
     this.time = this.duration = this.listened = this.chapterEnd = 0;
@@ -630,7 +637,7 @@ class Player {
             }));
       this.transcoding =
         forceTranscode || s.audioTracks[0].contentUrl.includes(".m3u8");
-      if (!android && navigator.mediaSession)
+      if (audio instanceof HTMLMediaElement && navigator.mediaSession)
         navigator.mediaSession.metadata = new MediaMetadata({
           title: b.title,
           artist: b.author,
@@ -692,6 +699,24 @@ class Player {
     );
     const track = s.audioTracks[index],
       offset = this.time - track.startOffset;
+    if (audio instanceof WindowsAudio) {
+      this.track = index;
+      audio.track(
+        this.book?.sample
+          ? "sample:" + this.book.sample
+          : this.media + track.contentUrl,
+        offset,
+        track.duration,
+        this.speed,
+        play,
+      );
+      this.update();
+      if (!play) {
+        this.dirty = true;
+        this.sync();
+      }
+      return;
+    }
     if (audio instanceof AndroidAudio) {
       if (index !== this.track) {
         this.track = index;
@@ -784,7 +809,7 @@ class Player {
       !!(this.pausedAt && Date.now() - this.pausedAt >= 5 * 60000);
     this.beforeResume();
     if (
-      android &&
+      (android || audio instanceof WindowsAudio) &&
       this.session &&
       this.book &&
       !this.book.sample &&

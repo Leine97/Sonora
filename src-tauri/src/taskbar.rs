@@ -1,5 +1,12 @@
 use std::cell::{Cell, RefCell};
 use windows::{
+    Foundation::TypedEventHandler,
+    Media::{
+        MediaPlaybackStatus, MediaPlaybackType, SystemMediaTransportControls as Controls,
+        SystemMediaTransportControlsButton as Button,
+        SystemMediaTransportControlsButtonPressedEventArgs as Pressed,
+    },
+    Win32::System::WinRT::ISystemMediaTransportControlsInterop,
     Win32::{
         Foundation::*,
         System::Com::*,
@@ -13,6 +20,70 @@ thread_local! {
     static CREATED: Cell<u32> = const {Cell::new(0)};
     static STATE: Cell<(bool,bool,bool)> = const {Cell::new((false,false,false))};
     static ADDED: Cell<bool> = const { Cell::new(false) };
+    static MEDIA: RefCell<Option<Controls>> = const {RefCell::new(None)};
+}
+
+// With native audio WebView2 no longer receives the Windows hardware media keys.
+fn transport(
+    hwnd: HWND,
+    window: &tauri::WebviewWindow,
+    active: bool,
+    playing: bool,
+    title: &str,
+    artist: &str,
+) -> windows::core::Result<()> {
+    MEDIA.with_borrow_mut(|slot| {
+        if slot.is_none() && active {
+            let factory =
+                windows::core::factory::<Controls, ISystemMediaTransportControlsInterop>()?;
+            let controls: Controls = unsafe { factory.GetForWindow(hwnd)? };
+            let handle = window.clone();
+            controls.ButtonPressed(&TypedEventHandler::<Controls, Pressed>::new(
+                move |_, args| {
+                    let Some(args) = args.as_ref() else {
+                        return Ok(());
+                    };
+                    let id = match args.Button()? {
+                        Button::Play => 504,
+                        Button::Pause | Button::Stop => 505,
+                        Button::Previous => 506,
+                        Button::Next => 507,
+                        Button::Rewind => 501,
+                        Button::FastForward => 503,
+                        _ => return Ok(()),
+                    };
+                    let _ = handle.eval(format!("window.sonoraTransport?.({id})"));
+                    Ok(())
+                },
+            ))?;
+            controls.SetIsPlayEnabled(true)?;
+            controls.SetIsPauseEnabled(true)?;
+            controls.SetIsNextEnabled(true)?;
+            controls.SetIsPreviousEnabled(true)?;
+            controls.SetIsRewindEnabled(true)?;
+            controls.SetIsFastForwardEnabled(true)?;
+            *slot = Some(controls);
+        }
+        if let Some(controls) = slot {
+            controls.SetIsEnabled(active)?;
+            controls.SetPlaybackStatus(if !active {
+                MediaPlaybackStatus::Stopped
+            } else if playing {
+                MediaPlaybackStatus::Playing
+            } else {
+                MediaPlaybackStatus::Paused
+            })?;
+            if active {
+                let info = controls.DisplayUpdater()?;
+                info.SetType(MediaPlaybackType::Music)?;
+                let music = info.MusicProperties()?;
+                music.SetTitle(&title.into())?;
+                music.SetArtist(&artist.into())?;
+                info.Update()?;
+            }
+        }
+        Ok(())
+    })
 }
 
 fn icon(kind: usize) -> windows::core::Result<HICON> {
@@ -128,12 +199,20 @@ pub fn attach(window: tauri::WebviewWindow) {
     }
 }
 #[tauri::command]
-pub fn thumbnail(window: tauri::WebviewWindow, active: bool, playing: bool, german: bool) {
+pub fn thumbnail(
+    window: tauri::WebviewWindow,
+    active: bool,
+    playing: bool,
+    german: bool,
+    title: String,
+    artist: String,
+) {
     let target = window.clone();
     let _ = window.run_on_main_thread(move || {
         STATE.set((active, playing, german));
         if let Ok(hwnd) = target.hwnd() {
             let _ = render(hwnd);
+            let _ = transport(hwnd, &target, active, playing, &title, &artist);
         }
     });
 }

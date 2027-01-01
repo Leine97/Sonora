@@ -1,6 +1,10 @@
 # Building Sonora on Windows
 
-Use Windows x64 with the Rust MSVC toolchain, Visual Studio C++ build tools, WebView2 and Node.js 24. From the repository root run the following commands.
+Use Windows x64 with the Rust MSVC toolchain, Visual Studio C++ build tools, WebView2 and Node.js 24.
+
+Build the audio decoder once before the first Windows build and again after clearing `src-tauri/target`. In Ubuntu on WSL install `build-essential curl xz-utils nasm gcc-mingw-w64-x86-64-posix`. From the repository root run `wsl bash scripts/build-audio.sh`. This checks the source archive hash and builds `src-tauri/target/audio/ffmpeg.exe`. The app embeds this executable, so users do not need WSL or a separate FFmpeg installation. For distribution, include the matching FFmpeg source archive and build script with the release sources.
+
+From the repository root run the following commands.
 
 ```powershell
 npm ci
@@ -20,6 +24,7 @@ node tests/listening.mjs
 node tests/mobile.mjs
 node tests/android-resume.mjs
 node tests/output.mjs
+node tests/decoder.mjs
 npm test
 ```
 

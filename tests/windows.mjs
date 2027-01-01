@@ -372,6 +372,15 @@ try {
   const button = (t) =>
     page.getByRole("button", { name: t, exact: true }).last().click();
   await click("Explore the sample library");
+  // The fixture uses a real WASAPI output at zero gain. No audio should be
+  // submitted to WebView2, even for the built-in sample library.
+  const nativeAudio = (payload) =>
+    page.evaluate(
+      (payload) =>
+        window.__TAURI_INTERNALS__.invoke("windows_audio", { payload }),
+      payload,
+    );
+  assert((await nativeAudio({ action: "outputs" })).length > 0);
   await button("Mini player");
   await button("Full player");
   await page.waitForFunction(() => window.innerWidth >= 940);
@@ -379,6 +388,7 @@ try {
   await page.waitForFunction(
     () => +document.querySelector("[aria-label=Seek]").value > 8.3,
   );
+  assert.equal((await nativeAudio({ action: "status" })).state, "playing");
   await page.locator(".round").click();
   await button("Chapters");
   await page.locator("aside").getByText("Part two").click();

@@ -9,6 +9,8 @@ mod taskbar;
 mod updates;
 #[cfg(windows)]
 mod vault;
+#[cfg(windows)]
+mod windows_audio;
 use axum::{
     Router,
     body::Body,
@@ -528,6 +530,13 @@ async fn stream(State(state): State<Shared>, uri: Uri, headers: HeaderMap) -> Re
     let Some(path) = uri.path().strip_prefix(&state.secret) else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    #[cfg(windows)]
+    if let Some(n) = path
+        .strip_prefix("/sample/")
+        .and_then(|s| s.parse::<usize>().ok())
+    {
+        return windows_audio::sample(n, &headers);
+    }
     if !allowed(path) {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -553,9 +562,9 @@ async fn stream(State(state): State<Shared>, uri: Uri, headers: HeaderMap) -> Re
     } else {
         None
     };
-    let artwork = cover.as_ref().map(|scope| {
-        artwork::Artwork::new(&state.file.with_file_name("artwork"), scope, &target)
-    });
+    let artwork = cover
+        .as_ref()
+        .map(|scope| artwork::Artwork::new(&state.file.with_file_name("artwork"), scope, &target));
     if let Some(cache) = &artwork {
         if let Some(hit) = cache.hit().await {
             return hit;
@@ -571,6 +580,10 @@ async fn stream(State(state): State<Shared>, uri: Uri, headers: HeaderMap) -> Re
         if state.login.lock().await.scope == scope {
             return cache.response(r).await;
         }
+    }
+    #[cfg(windows)]
+    if path.ends_with(".m3u8") && r.status().is_success() {
+        return windows_audio::playlist(r, path).await;
     }
     let mut builder = Response::builder()
         .status(r.status())
@@ -761,6 +774,8 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool {
         updates::download_update,
         updates::install_update,
         phone_audio,
+        #[cfg(windows)]
+        windows_audio::windows_audio,
         download_conditions,
         connect,
         disconnect,
@@ -789,6 +804,8 @@ pub fn run_with_dir(test_dir: Option<PathBuf>) {
     builder
         .on_window_event(|w, e| {
             if w.label() == "main" && matches!(e, tauri::WindowEvent::Destroyed) {
+                #[cfg(windows)]
+                windows_audio::stop();
                 downloads::cancel_download();
                 admin::close(w.app_handle())
             }

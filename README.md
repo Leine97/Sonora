@@ -8,7 +8,7 @@
 <p align="center">
   <img src="docs/images/android-home.png" width="31%" alt="Continue listening on Android">
   <img src="docs/images/android-player.png" width="31%" alt="Android player with chapter controls">
-  <img src="docs/images/android-search.png" width="31%" alt="Search results and filter controls on Android">
+  <img src="docs/images/android-reader.png" width="31%" alt="Reading The last train in Sonora on Android">
 </p>
 
 ## Get started
@@ -30,4 +30,4 @@ Sonora uses Rust, Tauri and React. See the [Windows build guide](docs/developmen
 
 ## License
 
-© 2026 Leine97 · [GPL-3.0-only](LICENSE) · [Required attribution](NOTICE) · [Third-party notices](THIRD-PARTY-NOTICES.txt)
+© 2027 Leine97 · [GPL-3.0-only](LICENSE) · [Required attribution](NOTICE) · [Third-party notices](THIRD-PARTY-NOTICES.txt)

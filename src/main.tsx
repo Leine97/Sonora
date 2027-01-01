@@ -644,6 +644,10 @@ function Shell({
     window.sonoraTransport = (id) => {
       if (!p.book || p.busy) return;
       if (id === 502) p.toggle();
+      if (id === 504 && !p.playing) p.play();
+      if (id === 505 && p.playing) p.toggle();
+      if (id === 506) p.previous();
+      if (id === 507) p.advance();
       if (id === 501) p.seek(p.time - p.back);
       if (id === 503) p.seek(p.time + p.forward);
     };
@@ -651,6 +655,8 @@ function Shell({
       active: !!p.book && !p.busy,
       playing: p.playing,
       german: german(),
+      title: p.book?.title ?? "",
+      artist: p.book?.author ?? "",
     }).catch(() => {});
     return () => {
       delete window.sonoraTransport;
