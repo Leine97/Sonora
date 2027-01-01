@@ -18,6 +18,7 @@ export const themes = [
   ["#e2edf2", "#26363e"],
   ["#eae4ef", "#382e40"],
 ];
+export const cream = ["#fbefdc", "#514332"];
 export const names = () => [
   t("Paper", "Papier"),
   "Sepia",
@@ -30,13 +31,15 @@ export const names = () => [
   t("Mist", "Nebel"),
   t("Dusk", "Flieder"),
   t("Custom", "Eigene Farben"),
+  t("Cream", "Creme"),
 ];
+export const phoneLayout = matchMedia("(max-width: 650px), (pointer: coarse) and (max-height: 520px)").matches;
 export const defaults = {
   theme: 0,
   font: 0,
-  size: 20,
-  spacing: 1.6,
-  margin: 36,
+  size: phoneLayout ? 17 : 20,
+  spacing: phoneLayout ? 1.4 : 1.6,
+  margin: phoneLayout ? 18 : 36,
   columns: 2,
   scroll: false,
   justify: false,
@@ -57,7 +60,7 @@ export const defaults = {
   weight: 400,
   letters: 0,
   words: 0,
-  paragraph: -1,
+  paragraph: phoneLayout ? 6 : -1,
   indent: -1,
   width: 700,
   horizontal: 0,
@@ -66,7 +69,8 @@ export const defaults = {
   cap: false,
   motion: 0,
   speed: 260,
-  zone: 24,
+  zone: phoneLayout ? 34 : 24,
+  layoutVersion: 2,
   left: false,
   haptic: false,
   brightness: 0,
@@ -97,6 +101,7 @@ export function palette(p: Prefs, now: Date, dark: boolean) {
       ? hour >= p.nightStart || hour < p.dayStart
       : hour >= p.nightStart && hour < p.dayStart;
   const i = (p.auto === 1 ? dark : p.auto === 2 && night) ? p.night : p.theme;
+  if (i === 11) return cream;
   return i === 10 ? [p.paper, p.ink] : themes[i] || themes[0];
 }
 const sources = [literata, "", "", "", "", lora, merri, atkinson, dyslexic];
@@ -145,7 +150,7 @@ export function style(
         p.font
       ] || "";
   const css = `${url ? '@font-face{font-family:SonoraReader;src:url("' + new URL(url, location.href) + '");' + ([0, 5, 6].includes(p.font) ? "font-weight:100 900;" : "") + "}" : ""}
- html,body{background:${paper}!important;color:${ink}!important;font-size:${p.size}px!important}
+ html,body{touch-action:manipulation;background:${paper}!important;color:${ink}!important;font-size:${p.size}px!important}
  body,body :is(p,li,div,blockquote,span,h1,h2,h3,h4){${family ? "font-family:" + family + "!important;" : ""}color:inherit!important;background-color:transparent!important;line-height:${p.spacing}!important}
  body,p,li,blockquote{font-weight:${p.weight}!important;letter-spacing:${p.letters}em!important;word-spacing:${p.words}em!important}
  p{text-align:${p.justify ? "justify" : "start"}!important;hyphens:${p.hyphen ? "auto" : "none"}!important;${p.paragraph >= 0 ? "margin-block:" + p.paragraph + "px!important;" : ""}${p.indent >= 0 ? "text-indent:" + p.indent + "px!important;" : ""}}
@@ -160,6 +165,19 @@ export function style(
 const styles = new WeakMap<HTMLElement, string>();
 export function presets(): [string, Partial<Prefs>][] {
   return [
+    [
+      t("Classic", "Klassisch"),
+      {
+        theme: 11,
+        size: 17,
+        spacing: 1.3,
+        margin: 18,
+        paragraph: 10,
+        justify: true,
+        first: 2,
+        status: 1,
+      },
+    ],
     [t("Comfortable", "Bequem"), { theme: 5, spacing: 1.7 }],
     [
       t("Compact", "Kompakt"),

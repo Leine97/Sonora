@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.5](https://github.com/Leine97/Sonora/releases/tag/v0.6.5)
+
+- Fit more text on phone screens with smaller default margins and tighter spacing.
+- Turn pages with wider tap zones and tap the center for controls, including on illustrated pages.
+- Add a Classic reading profile with cream paper, justified text and time left in the book.
+
 ## [0.6.4](https://github.com/Leine97/Sonora/releases/tag/v0.6.4)
 
 - Fix a reader crash when EPUB chapters have no subchapters.

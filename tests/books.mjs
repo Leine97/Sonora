@@ -64,7 +64,7 @@ try {
   const cbz = Buffer.from(zipSync({ "1.jpg": img, "2.jpg": img }));
   const pdf = await p.pdf();
   const fixtures = { epub, cbz, pdf };
-  await p.addInitScript(() => {
+  const mockServer = () => {
     window.isTauri = true;
     window.sent = [];
     window.__TAURI_INTERNALS__ = {
@@ -158,7 +158,8 @@ try {
         return [];
       },
     };
-  });
+  };
+  await p.addInitScript(mockServer);
   await p.route("**/api/items/*/cover", (r) =>
     r.fulfill({ body: img, contentType: "image/jpeg" }),
   );
@@ -596,6 +597,61 @@ try {
   await shot("pageNumber");
   assert.match(await indicator.innerText(), /Page ≈/);
 
+  const phone = await browser.newPage({
+    hasTouch: true,
+    isMobile: true,
+    userAgent: "Android SonoraAndroid",
+    viewport: { width: 360, height: 780 },
+  });
+  phone.setDefaultTimeout(4500);
+  phone.on("pageerror", (e) => errors.push(e.message));
+  await phone.addInitScript(mockServer);
+  await phone.route("**/api/items/*/ebook", (route) => route.fulfill({ body: epub }));
+  await phone.goto(srv.resolvedUrls.local[0]);
+  await phone.locator(".mode-picker [aria-label=Ebooks]").tap();
+  await phone.locator(".bookTile:has-text('North')").first().tap();
+  await phone.locator(".bookActions .primary").tap();
+  await phone.locator(".bookFooter").waitFor();
+  await phone.waitForTimeout(450);
+  const pageNumber = () => phone.evaluate(() => document.querySelector("foliate-view").renderer.page);
+  const start = await pageNumber();
+  const tap = async (x) => {
+    await phone.touchscreen.tap(x, 370);
+    await phone.waitForTimeout(300);
+  };
+  if (process.env.SONORA_PREVIEW)
+    await phone.screenshot({path: join(process.env.SONORA_PREVIEW, "default.png")});
+  await tap(250);
+  assert.equal(await pageNumber(), start + 1);
+  await tap(105);
+  assert.equal(await pageNumber(), start);
+  // A full-page illustration must obey the same tap zones as text.
+  await phone.evaluate(() => {
+    const doc = document.querySelector("foliate-view").renderer.getContents()[0].doc;
+    const cover = doc.createElement("img");
+    cover.id = "test-cover";
+    cover.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='600'/%3E";
+    cover.style.cssText = "position:absolute;inset:0;width:300px;height:600px;z-index:10";
+    doc.body.append(cover);
+  });
+  await tap(180);
+  await phone.locator(".readerTop").waitFor();
+  assert.equal(await phone.locator(".readerImage").count(), 0);
+  assert.equal(await pageNumber(), start);
+  await tap(180);
+  await tap(290);
+  assert.equal(await pageNumber(), start + 1);
+  await tap(180);
+  await phone.locator(".readerTop [title='Appearance']").tap();
+  await phone.getByText("Reading profiles", {exact:true}).tap();
+  await phone.getByText("Classic", {exact:true}).tap();
+  await phone.locator(".readerPanel button").first().tap();
+  await tap(180);
+  await phone.locator(".readerClock").waitFor();
+  await phone.waitForTimeout(500);
+  if (process.env.SONORA_PREVIEW)
+    await phone.screenshot({path: join(process.env.SONORA_PREVIEW, "classic.png")});
+  await phone.close();
   assert.deepEqual(errors, []);
   console.log(
     "Books passed: EPUB paging, sandbox, search, paper theme, bookmark, offline resume, progress, phone, CBZ and PDF",

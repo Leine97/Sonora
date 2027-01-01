@@ -347,8 +347,9 @@
   color-scheme: light;
 }
 .bookPage {
+  touch-action: manipulation;
   position: absolute;
-  inset: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 22px);
+  inset: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 28px);
   user-select: text;
 }
 .bookPage foliate-view {
@@ -781,7 +782,9 @@
   display: grid;
   align-items: center;
   min-height: 23px;
-  padding: 4px 5%;
+  padding: 4px 4.5%;
+  font-size: 14px;
+  opacity: 0.85;
   font-variant-numeric: tabular-nums;
   color: inherit;
 }
@@ -801,15 +804,14 @@
 }
 .readerClock {
   position: absolute;
-  top: calc(4px + env(safe-area-inset-top));
-  left: 50%;
-  translate: -50%;
-  font-size: 12px;
+  top: calc(6px + env(safe-area-inset-top));
+  left: 4.5%;
+  font-size: 14px;
   opacity: 0.78;
   pointer-events: none;
 }
 .bookReader:has(.readerClock) .bookPage {
-  top: calc(20px + env(safe-area-inset-top));
+  top: calc(26px + env(safe-area-inset-top));
 }
 .readerLight,
 .paperGrain {

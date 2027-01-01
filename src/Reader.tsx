@@ -38,7 +38,7 @@ import {
 import { get } from "idb-keyval";
 import { store, track } from "./bookStore";
 import { collapse, compare } from "foliate-js/epubcfi.js";
-import { style, defaults, palette, type Prefs } from "./readingStyle";
+import { style, defaults, palette, phoneLayout, type Prefs } from "./readingStyle";
 import ReadingOptions from "./ReadingOptions";
 import { Lookup, Discover, Timeline, Preview } from "./ReaderTools";
 import { ComicPages } from "./ComicPages";
@@ -81,6 +81,15 @@ export default function Reader({
       value.first = 1;
       value.footer = 3;
       value.last = 0;
+    }
+    // Migrate only the old phone defaults. Preserve custom typography and disabled tap zones.
+    if (phoneLayout && !value.layoutVersion) {
+      if (value.zone === 24) value.zone = defaults.zone;
+      if (value.size === 20 && value.spacing === 1.6 && value.margin === 36 &&
+          value.paragraph === -1 && !value.horizontal) {
+        const { size, spacing, margin, paragraph } = defaults;
+        Object.assign(value, { size, spacing, margin, paragraph });
+      }
     }
     return { ...defaults, ...value };
   }
@@ -519,9 +528,11 @@ export default function Reader({
       );
       let edge: number | undefined,
         initial = 0;
+      let origin: Touch | undefined;
       doc.addEventListener(
         "touchstart",
         (e) => {
+          origin = e.touches.length === 1 ? e.touches[0] : undefined;
           const frame = doc.defaultView?.frameElement;
           const x =
             e.touches[0].clientX + (frame?.getBoundingClientRect().left || 0);
@@ -535,6 +546,15 @@ export default function Reader({
       doc.addEventListener(
         "touchmove",
         (e) => {
+          // Foliate cancels clicks once it handles a move. Ignore tiny finger drift
+          // while leaving swipes, pinches and native text selection to the reader.
+          if (origin && e.touches.length === 1 &&
+              Math.hypot(e.touches[0].screenX - origin.screenX, e.touches[0].screenY - origin.screenY) < 8) {
+            e.stopPropagation();
+            return;
+          }
+          origin = undefined;
+          if (e.touches.length !== 1) edge = undefined;
           if (edge === undefined) return;
           e.preventDefault();
           e.stopPropagation();
@@ -558,6 +578,7 @@ export default function Reader({
             const k = localStorage.getItem(customKey) ? customKey : globalKey;
             localStorage.setItem(k, JSON.stringify(current.current.prefs));
           }
+          origin = undefined;
           edge = undefined;
         },
         { signal },
@@ -599,15 +620,7 @@ export default function Reader({
           const x =
             (rect.left + (e.clientX * rect.width) / frame.offsetWidth) /
             innerWidth;
-          const img = (e.target as Element).closest("img");
-          if (
-            img &&
-            (img.src.startsWith("blob:") || img.src.startsWith("data:image/"))
-          ) {
-            magnify(1);
-            zoomIn(img.src);
-            return;
-          }
+          // Single taps always navigate, including on cover pages. Explore owns image zoom.
           tap(x);
         },
         { signal },

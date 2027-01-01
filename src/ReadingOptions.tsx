@@ -8,6 +8,7 @@ import {
   defaults,
   presets,
   themes,
+  cream,
   names,
   fontNames,
 } from "./readingStyle";
@@ -145,7 +146,7 @@ export default function ReadingOptions({
       turn: "controls",
     } as Record<string, string>
   )[section];
-  const all = [...themes, [p.paper, p.ink]];
+  const all = [...themes, [p.paper, p.ink], cream];
   const paper = (n: number) => (
     <button
       key={n}
@@ -350,7 +351,7 @@ export default function ReadingOptions({
                   change({
                     ...defaults,
                     ...values,
-                    status: p.status,
+                    status: values.status ?? p.status,
                     lock: p.lock,
                     volume: p.volume,
                     fullscreen: p.fullscreen,
