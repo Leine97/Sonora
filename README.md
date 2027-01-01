@@ -11,8 +11,6 @@
   <img src="docs/images/android-search.png" width="31%" alt="Search results and filter controls on Android">
 </p>
 
-If you run the server, you can also scan libraries, create backups and open the Audiobookshelf console from Settings.
-
 ## Get started
 
 Choose a file from the [latest release](https://github.com/Leine97/Sonora/releases/latest).
