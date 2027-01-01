@@ -43,8 +43,10 @@ import ReadingOptions from "./ReadingOptions";
 import { Lookup, Discover, Timeline, Preview } from "./ReaderTools";
 import { ComicPages } from "./ComicPages";
 import { Grid2X2, Ellipsis, ArrowRight } from "lucide-react";
-const flatten = (nodes: Toc[] = []): Toc[] =>
-  nodes.flatMap((n) => [n, ...flatten(n.subitems)]);
+// EPUB NCX leaves explicitly set subitems to null.
+function flatten(nodes?: Toc[] | null): Toc[] {
+  return (nodes ?? []).flatMap((n) => [n, ...flatten(n.subitems)]);
+}
 function listen<T>(node: EventTarget, event: string, fn: (data: T) => void) {
   node.addEventListener(event, (e) => fn((e as CustomEvent<T>).detail));
 }
@@ -52,6 +54,7 @@ export default function Reader({
   s,
   book,
   close,
+  retry,
   next,
   read,
 }: {
@@ -60,6 +63,7 @@ export default function Reader({
   s: Session;
   book: Book;
   close: () => void;
+  retry: () => void;
 }) {
   const globalKey = "reader:" + scope(s);
   const customKey = globalKey + ":" + book.Id;
@@ -710,6 +714,7 @@ export default function Reader({
     });
     async function start() {
       const cached = await saved(s, book).catch(() => undefined);
+      if (signal.aborted) return;
       const blob = cached || (await fetchBook(s, book, signal));
       if (signal.aborted) return;
       const ext = format(book);
@@ -745,16 +750,6 @@ export default function Reader({
       source(file);
       style(v, current.current.prefs, paper, ink, font);
       const p = state.current;
-      noPosition = window.setTimeout(
-        () =>
-          fail(
-            t(
-              "This book has no readable position.",
-              "Keine lesbare Position im Buch.",
-            ),
-          ),
-        15000,
-      );
       await v.init({
         lastLocation:
           book.anchor ||
@@ -762,6 +757,16 @@ export default function Reader({
           (p.fraction ? { fraction: p.fraction } : undefined),
       });
     }
+    // Cover storage, network and parsing, not just the final page layout.
+    noPosition = window.setTimeout(() => {
+      controller.abort();
+      fail(
+        t(
+          "Opening this book took too long.",
+          "Das Öffnen des Buchs dauert zu lange.",
+        ),
+      );
+    }, 45000);
     start().catch((e) => {
       clearTimeout(noPosition);
       if (!signal.aborted)
@@ -880,7 +885,7 @@ export default function Reader({
     marks: t("Notebook", "Notizbuch"),
     note: t("Highlight", "Markierung"),
   };
-  const toc = flatten(view.current?.book?.toc);
+  const toc = panel === "toc" ? flatten(view.current?.book?.toc) : [];
   const mark = marks.find((m) => m.value === loc?.cfi);
   const percent = Math.round((drag ?? loc?.fraction ?? 0) * 100);
 
@@ -1074,6 +1079,9 @@ export default function Reader({
         <div className="readerLoad">
           {t("Could not open book", "Buch konnte nicht geöffnet werden")}
           <small>{error}</small>
+          <button className="primary" onClick={retry}>
+            {t("Try again", "Erneut versuchen")}
+          </button>
         </div>
       )}
       {loc && (

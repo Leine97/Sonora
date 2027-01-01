@@ -290,7 +290,18 @@
   background: var(--panel);
   overflow-wrap: anywhere;
 }
+.readerFailure {
+  background: #1a1b1f;
+  color: white;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.readerFailure button {
+  margin: 4px;
+}
 .bookDetail {
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
   width: min(650px, 95vw);
   max-height: 90dvh;
   background: #1a1b1f;
@@ -301,7 +312,7 @@
 }
 .bookDetail[open] {
   display: grid;
-  grid-template-columns: 32% 1fr;
+  grid-template-columns: 32% minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
@@ -319,7 +330,7 @@
   padding-right: 24px;
 }
 .bookActions {
-  margin: 20px 0;
+  margin: 16px 0 6px;
   flex-wrap: wrap;
 }
 .bookReader {
@@ -527,12 +538,13 @@
     display: none;
   }
   .bookDetail[open] {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
     padding: 20px;
     text-align: center;
   }
   .bookDetail .bookCover {
-    width: 120px;
+    width: clamp(84px, 20dvh, 120px);
     justify-self: center;
   }
   .bookDetail small {
@@ -552,8 +564,20 @@
     padding: 14px;
   }
 }
+.bookDetail .bookAuthor,
+.bookDetail .bookPlayed {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bookPlayed {
+  font-size: 14px;
+  min-height: 42px;
+  color: #d3d5d9;
+}
 .bookLists {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   border-top: 1px solid var(--line);
   padding-top: 16px;
@@ -568,10 +592,15 @@
   gap: 10px;
 }
 .bookLists form input {
+  min-width: 0;
   border-radius: 8px;
   background: #ffffff0b;
   padding: 10px;
   flex: 1;
+}
+.bookLists form button {
+  min-height: 42px;
+  font-weight: 600;
 }
 .bookLists form button,
 .readerNextBook {

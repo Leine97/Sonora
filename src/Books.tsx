@@ -35,6 +35,41 @@ import {
 import { tr } from "./i18n";
 import "./books.css";
 const Reader = React.lazy(() => import("./Reader"));
+class ReaderBoundary extends React.Component<{
+  children: React.ReactNode;
+  close: () => void;
+  retry: () => void;
+}> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <dialog
+        className="readerFailure"
+        onCancel={this.props.close}
+        ref={(node) => {
+          if (node && !node.open) node.showModal();
+        }}
+      >
+        <h2>
+          {t(
+            "Could not display this book",
+            "Buch konnte nicht angezeigt werden",
+          )}
+        </h2>
+        <button className="primary" onClick={this.props.retry}>
+          {t("Try again", "Erneut versuchen")}
+        </button>
+        <button className="secondary" onClick={this.props.close}>
+          {tr("Close")}
+        </button>
+      </dialog>
+    );
+  }
+}
 function Cover({
   i,
   s,
@@ -154,6 +189,8 @@ export default function BookLibrary({
     ),
     [, update] = useState(0);
   const cache = "shelf:" + scope(s) + ":combined";
+  const [attempt, setAttempt] = useState(0);
+  const retryReader = () => setAttempt((n) => n + 1);
   const layoutKey = cache + ":layout";
   const [listView, setListView] = useState(
     () => localStorage.getItem(layoutKey) === "list",
@@ -438,24 +475,30 @@ export default function BookLibrary({
   const bookGrid = (
     <>
       <div className="bookSort">
-        <div className="bookLayout" role="group" aria-label={t("View", "Ansicht")}>
-          {([["grid", LayoutGrid, t("Grid view", "Rasteransicht")],
-            ["list", List, t("List view", "Listenansicht")]] as const).map(
-            ([mode, Icon, label]) => (
-              <button
-                key={mode}
-                title={label}
-                aria-label={label}
-                aria-pressed={listView === (mode === "list")}
-                onClick={() => {
-                  setListView(mode === "list");
-                  localStorage.setItem(layoutKey, mode);
-                }}
-              >
-                <Icon />
-              </button>
-            ),
-          )}
+        <div
+          className="bookLayout"
+          role="group"
+          aria-label={t("View", "Ansicht")}
+        >
+          {(
+            [
+              ["grid", LayoutGrid, t("Grid view", "Rasteransicht")],
+              ["list", List, t("List view", "Listenansicht")],
+            ] as const
+          ).map(([mode, Icon, label]) => (
+            <button
+              key={mode}
+              title={label}
+              aria-label={label}
+              aria-pressed={listView === (mode === "list")}
+              onClick={() => {
+                setListView(mode === "list");
+                localStorage.setItem(layoutKey, mode);
+              }}
+            >
+              <Icon />
+            </button>
+          ))}
         </div>
         <select
           value={sort}
@@ -740,7 +783,11 @@ export default function BookLibrary({
                 )}
               </button>
             </div>
-            <button disabled={!!busy} onClick={() => action(detail, "Played")}>
+            <button
+              className="bookPlayed"
+              disabled={!!busy}
+              onClick={() => action(detail, "Played")}
+            >
               <Check />
               {detail.UserData?.Played
                 ? t("Mark unread", "Als ungelesen markieren")
@@ -786,19 +833,25 @@ export default function BookLibrary({
         </dialog>
       )}
       {reading && (
-        <React.Suspense fallback={<LoaderCircle className="spin" />}>
-          <Reader
-            key={reading.Id}
-            s={s}
-            book={reading}
-            next={nextBook(reading)}
-            read={read}
-            close={() => {
-              open(undefined);
-              update((n) => n + 1);
-            }}
-          />
-        </React.Suspense>
+        <ReaderBoundary
+          key={JSON.stringify([reading.Id, attempt])}
+          close={() => open(undefined)}
+          retry={retryReader}
+        >
+          <React.Suspense fallback={<LoaderCircle className="spin" />}>
+            <Reader
+              retry={retryReader}
+              s={s}
+              book={reading}
+              next={nextBook(reading)}
+              read={read}
+              close={() => {
+                open(undefined);
+                update((n) => n + 1);
+              }}
+            />
+          </React.Suspense>
+        </ReaderBoundary>
       )}
     </div>
   );

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.4](https://github.com/Leine97/Sonora/releases/tag/v0.6.4)
+
+- Fix a reader crash when EPUB chapters have no subchapters.
+- Offer a retry when a book fails to open or takes too long to load.
+- Keep book details and collection controls within narrow phone screens.
+
 ## [0.6.3](https://github.com/Leine97/Sonora/releases/tag/v0.6.3)
 
 - Switch between grid and list views in ebook search and library results. Sonora remembers your choice.

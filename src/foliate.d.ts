@@ -1,5 +1,5 @@
 declare module "foliate-js/view.js" {
-  export type Toc = { label: string; href: string; subitems?: Toc[] };
+  export type Toc = { label: string; href: string; subitems?: Toc[] | null };
   export type Location = {
     range?: Range;
     cfi: string;
@@ -12,7 +12,7 @@ declare module "foliate-js/view.js" {
   };
   export class View extends HTMLElement {
     book: {
-      toc?: Toc[];
+      toc?: Toc[] | null;
       sections: {
         id: string;
         size?: number;

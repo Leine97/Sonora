@@ -30,7 +30,13 @@ try {
         '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
       ),
       "package.opf": strToU8(
-        '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>North</dc:title><dc:identifier id="id">north</dc:identifier><dc:language>en</dc:language></metadata><manifest><item href="a.xhtml" id="a" media-type="application/xhtml+xml"/><item href="b.xhtml" id="b" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>',
+        '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>North</dc:title><dc:identifier id="id">north</dc:identifier><dc:language>en</dc:language></metadata><manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item href="a.xhtml" id="a" media-type="application/xhtml+xml"/><item href="b.xhtml" id="b" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="a"/><itemref idref="b"/></spine></package>',
+      ),
+      "toc.ncx": strToU8(
+        '<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap>' +
+          '<navPoint id="first"><navLabel><text>The last train</text></navLabel><content src="a.xhtml"/></navPoint>' +
+          '<navPoint id="second"><navLabel><text>South</text></navLabel><content src="b.xhtml"/></navPoint>' +
+          '</navMap></ncx>',
       ),
       "a.xhtml": strToU8(
         '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>North</title></head><body><h1>The last train</h1>' +
@@ -259,6 +265,8 @@ try {
       ),
     );
   const first = await pos();
+  assert.equal(await p.evaluate(() =>
+    document.querySelector("foliate-view").book.toc[0].subitems), null);
   const indicator = p.locator(".bookFooter span").first();
   await p.waitForFunction(() =>
     document.querySelector(".bookFooter span").textContent.startsWith("9 min"),
@@ -416,9 +424,25 @@ try {
       ).dirty,
   );
   await shot("phone");
+  // Exercise an unresponsive book download without waiting 45 seconds.
+  await p.evaluate(() => {
+    const schedule = window.setTimeout;
+    window.setTimeout = (fn, delay, ...args) => {
+      if (delay === 45000) {
+        window.setTimeout = schedule;
+        return schedule(fn, 200, ...args);
+      }
+      return schedule(fn, delay, ...args);
+    };
+  });
+  await p.route("**/api/items/cbz/ebook", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await route.abort().catch(() => {});
+  }, { times: 1 });
   for (const name of ["Beyond", "Paper"]) {
     await click(".bookTile:has-text('" + name + "')");
     await click(".bookActions .primary");
+    if (name === "Beyond") await click('.readerLoad button:has-text("Try again")');
     await p.locator(".bookFooter").waitFor();
     if (name === "Beyond") {
       await p.locator(".comicFrame img").first().waitFor();
@@ -517,6 +541,16 @@ try {
       await shot("list");
     }
   }
+  await click(".bookList .bookTile:has-text('Northern Passage')");
+  const detail = p.locator(".bookDetail[open]");
+  for (const width of [320, 360, 390]) {
+    await p.setViewportSize({ width, height: 760 });
+    await detail.waitFor();
+    assert.ok(await detail.evaluate((d) => d.scrollWidth <= d.clientWidth &&
+      d.querySelector("form button").getBoundingClientRect().right <= d.getBoundingClientRect().right));
+    if (width === 360) await shot("detail");
+  }
+  await click('.bookDetail [aria-label="Close"]');
   await click('.bookLayout [aria-label="Grid view"]');
   assert.equal(await p.locator(".bookList").count(), 0);
   assert.equal(await p.locator(".bookSort select").inputValue(), "author");
@@ -529,6 +563,10 @@ try {
   await click(".bookActions .primary");
   await p.locator(".bookFooter").waitFor();
   await p.mouse.click(195, 385);
+  await click(".readerTop [title='Contents']");
+  await p.locator(".readerPanel .readerRow:has-text('The last train')").waitFor();
+  await shot("chapters");
+  await click(".readerPanel button");
   await click(".readerTop [title='Appearance']");
   const tabs = p.locator(".readingTabs");
   const y = (await tabs.boundingBox()).y;
