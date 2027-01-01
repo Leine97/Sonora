@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.8.2](https://github.com/Leine97/Sonora/releases/tag/v0.8.2)
+
+- Fixed a freeze that could stop page turns and chapter links from working after tapping across an EPUB chapter boundary.
+
 ## [0.8.1](https://github.com/Leine97/Sonora/releases/tag/v0.8.1)
 
 - Fixed missed page turns when tapping the same screen edge repeatedly in the Android ebook reader.

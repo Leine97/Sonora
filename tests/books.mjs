@@ -735,7 +735,16 @@ try {
   phone.setDefaultTimeout(4500);
   phone.on("pageerror", (e) => errors.push(e.message));
   await phone.addInitScript(mockServer);
-  await phone.route("**/api/items/*/ebook", (route) => route.fulfill({ body: epub }));
+  // A long linked contents section immediately before a chapter.
+  const phoneFiles = unzipSync(epub);
+  const links = Array.from({ length: 282 }, (_, i) =>
+    `<p><a href="b.xhtml">Chapter ${i + 1}</a></p>`).join("");
+  phoneFiles["b.xhtml"] = phoneFiles["a.xhtml"];
+  phoneFiles["a.xhtml"] = strToU8(
+    new TextDecoder().decode(phoneFiles["a.xhtml"]).replace("</body>", links + "</body>"),
+  );
+  const phoneBook = Buffer.from(zipSync(phoneFiles));
+  await phone.route("**/api/items/*/ebook", (route) => route.fulfill({ body: phoneBook }));
   await phone.goto(srv.resolvedUrls.local[0]);
   await phone.locator(".mode-picker [aria-label=Books]").tap();
   await phone.locator(".bookTile:has-text('North')").first().tap();
@@ -748,6 +757,55 @@ try {
     await phone.touchscreen.tap(x, 370);
     await phone.waitForTimeout(300);
   };
+  // A plain tap used to start a second section load in the swipe handler,
+  // leaving the paginator locked for the rest of the session.
+  await phone.evaluate(async () => {
+    const view = document.querySelector("foliate-view");
+    await view.goTo(1);
+    const contents = view.book.sections[0];
+    const load = contents.load.bind(contents);
+    window.contentsLoads = 0;
+    contents.load = async (...args) => {
+      window.contentsLoads++;
+      await new Promise(resolve => setTimeout(resolve, 60));
+      return load(...args);
+    };
+  });
+  const section = () => phone.evaluate(() =>
+    document.querySelector("foliate-view").lastLocation.section.current);
+  await phone.waitForTimeout(300);
+  await tap(5);
+  assert.equal(await section(), 0);
+  assert.equal(await phone.evaluate(() => window.contentsLoads), 1, "one contents load per tap");
+  await tap(355);
+  assert.equal(await section(), 1);
+  await tap(355);
+  assert.equal(await pageNumber(), start + 1);
+  await tap(5);
+  await tap(5);
+  assert.equal(await section(), 0);
+  assert.equal(await phone.evaluate(() => window.contentsLoads), 2);
+  // Follow a real contents link and make sure page turns still work afterwards.
+  const linkPoint = await phone.evaluate(() => {
+    const { doc } = document.querySelector("foliate-view").renderer.getContents()[0];
+    const frame = doc.defaultView.frameElement.getBoundingClientRect();
+    for (const link of doc.links) {
+      const rect = link.getBoundingClientRect();
+      const x = frame.left + rect.x + rect.width / 2;
+      const y = frame.top + rect.y + rect.height / 2;
+      if (x > 12 && x < innerWidth - 12 && y > 80 && y < innerHeight - 80)
+        return { x, y };
+    }
+  });
+  assert.ok(linkPoint, "last contents page has a visible link");
+  await phone.touchscreen.tap(linkPoint.x, linkPoint.y);
+  await phone.waitForFunction(() =>
+    document.querySelector("foliate-view").lastLocation.section.current === 1);
+  await phone.waitForTimeout(300);
+  await tap(355);
+  assert.equal(await pageNumber(), start + 1);
+  await phone.evaluate(() => document.querySelector("foliate-view").goTo(0));
+  await phone.waitForTimeout(300);
   if (process.env.SONORA_PREVIEW)
     await phone.screenshot({path: join(process.env.SONORA_PREVIEW, "default.png")});
   // Repeated taps next to the bezel can land on the outer document after

@@ -1,6 +1,6 @@
 {
   "productName": "Sonora Reader",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "identifier": "app.sonora.abs.nativepreview",
   "build": {
     "frontendDist": "../../native/dist-reader"
