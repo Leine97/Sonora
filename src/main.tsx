@@ -8,7 +8,7 @@ import { DownloadView, DownloadActions } from "./DownloadView";
 import { downloads as cache } from "./downloads";
 import { Settings, SpeedControl } from "./Settings";
 import BookLibrary, { type ReadingGroup } from "./Books";
-import { sync as syncReading } from "./bookStore";
+import { forgetRecentBook, sync as syncReading } from "./bookStore";
 import { BookOpen, ArrowDownToLine, Info } from "lucide-react";
 import React, {
   useMemo,
@@ -383,6 +383,7 @@ function App() {
             await cache.cancel();
             await invoke("disconnect");
             await forgetCatalogs(connection).catch(() => {});
+            await forgetRecentBook().catch(() => {});
             cache.saved.clear();
             cache.c = undefined;
           }
@@ -502,7 +503,7 @@ const ebookNav = {
   Comics: PanelsTopLeft,
   Favorites: Heart,
   History,
-  "Reading stats": ChartColumn,
+  Statistics: ChartColumn,
   Notebook: NotebookPen,
 };
 const nav = {
@@ -1720,6 +1721,10 @@ function Shell({
     );
   }
   function content() {
+    if (view === "Statistics")
+      return (
+        <Statistics c={c} d={data} cover={(b) => <Cover b={b} />} open={open} />
+      );
     if (
       ebooks &&
       (view === "Search" ||
@@ -1765,10 +1770,6 @@ function Shell({
         />
       );
     if (view === "Server management" && admin) return <Admin c={c} />;
-    if (view === "Statistics")
-      return (
-        <Statistics c={c} d={data} cover={(b) => <Cover b={b} />} open={open} />
-      );
     if ((view === "Downloads" || view === "Audio downloads") && c.media)
       return (
         <>
@@ -2197,7 +2198,7 @@ function Shell({
               {tr("Audiobooks")}
             </button>
             <button aria-pressed={ebooks} onClick={() => switchMode(true)}>
-              {tr("Ebooks")}
+              {tr("Books")}
             </button>
           </div>
         )}
@@ -2265,7 +2266,7 @@ function Shell({
                 phoneLayout()
                   ? "Search"
                   : ebooks
-                    ? "Search ebooks, authors, series…"
+                    ? "Search books, authors, series…"
                     : "Search titles, authors, series…",
               )}
               ref={input}
@@ -2290,14 +2291,14 @@ function Shell({
           </div>
           {c.media && !query && !nowPlaying && (
             <div className="mobile-only mode-picker" role="group" aria-label={tr("Media type")}>
-              {([["Audiobooks", Headphones], ["Ebooks", BookOpen]] as const).map(
+              {([["Audiobooks", Headphones], ["Books", BookOpen]] as const).map(
                 ([name, Glyph]) => (
                   <button
                     key={name}
                     aria-label={tr(name)}
                     title={tr(name)}
-                    aria-pressed={ebooks === (name === "Ebooks")}
-                    onClick={() => switchMode(name === "Ebooks")}
+                    aria-pressed={ebooks === (name === "Books")}
+                    onClick={() => switchMode(name === "Books")}
                   >
                     <Glyph />
                   </button>

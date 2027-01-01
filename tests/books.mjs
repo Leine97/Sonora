@@ -1,6 +1,6 @@
 import { preview } from "vite";
 import { chromium } from "playwright";
-import { zipSync, strToU8 } from "fflate";
+import { zipSync, unzipSync, strToU8 } from "fflate";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -74,6 +74,24 @@ try {
         if (cmd === "api" && args.path.endsWith("/playlists"))
           return { results: [] };
         if (cmd === "check_update") return null;
+        if (cmd === "api" && args.path === "/api/me/listening-stats") {
+          const date = (n) => {
+            const d = new Date();
+            d.setDate(d.getDate() - n);
+            return d.toLocaleDateString("sv-SE");
+          };
+          return {
+            totalTime: 7200,
+            days: { [date(0)]: 1200, [date(1)]: 2400, [date(4)]: 3600 },
+            items: { epub: { timeListening: 7200 } },
+            recentSessions: Array.from({ length: 6 }, (_, id) => ({
+              id: String(id), libraryItemId: "epub", displayTitle: "North",
+              updatedAt: Date.now() - id * 3600000, timeListening: 1200,
+            })),
+          };
+        }
+        if (cmd === "api" && args.path.startsWith("/api/me/stats/year/"))
+          return { totalListeningTime: 3600, totalListeningSessions: 4, numBooksFinished: 1 };
         if (cmd === "connect" && localStorage.simulateOffline)
           return {
             offline: true,
@@ -193,12 +211,21 @@ try {
     (await p.locator("main .card .meta strong").allTextContents()).sort(),
     ["North", "Speech"],
   );
-  await click("nav button:has-text('Ebooks')");
+  await click("nav button:text-is('Books')");
   await p.locator(".bookTile").first().waitFor();
   assert.equal(await p.locator(".bookHub h1").count(), 0);
   await p.waitForTimeout(350);
   assert.equal(await p.locator(".bookTile .lucide-headphones").count(), 0);
   await shot("home");
+  await click("nav button:has-text('Statistics')");
+  await p.locator(".activity-grid").waitFor();
+  assert.deepEqual(await p.locator(".account-totals b").allTextContents(), ["1", "3", "120"]);
+  assert.equal(await p.locator(".activity-grid button").count(), 365);
+  await click(".recent-sessions button");
+  assert.equal(await p.locator(".recent-sessions small").count(), 6);
+  await click(".year-review button");
+  await p.locator(".review-grid").waitFor();
+  await shot("account-stats");
   await click("nav button:has-text('Series')");
   await p.locator(".seriesTile").waitFor();
   assert.equal(await p.locator(".volumeStack img").count(), 2);
@@ -235,7 +262,7 @@ try {
   await p.locator("nav button:has-text('Narrators')").waitFor();
   assert.equal(await p.locator(".bookHub").count(), 0);
   assert.equal(await p.locator("header input").inputValue(), "");
-  await click(".media-switch button:has-text('Ebooks')");
+  await click(".media-switch button:text-is('Books')");
   await click(".bookTile:has-text('North')");
   await p.locator(".bookLists input").fill("Road trip");
   await p.locator(".bookLists input").press("Enter");
@@ -471,9 +498,19 @@ try {
     await p.keyboard.press("Escape");
   }
   await p.setViewportSize({ width: 1280, height: 800 });
+  // The last successfully opened book survives a reload without a manual download.
+  await p.reload();
+  await click("nav button:text-is('Books')");
+  await click(".bookTile:has-text('Paper')");
+  await p.locator(".bookActions [title='Download']").waitFor();
+  await click(".bookActions .primary");
+  await p.locator(".bookFooter").waitFor();
+  assert.equal(requests, 3);
+  await p.keyboard.press("Escape");
+  await p.locator(".bookReader").waitFor({ state: "detached" });
   await p.evaluate(() => localStorage.setItem("language", "de"));
   await p.reload();
-  await click("nav button:has-text('E-Books')");
+  await click("nav button:text-is('Bücher')");
   await click("nav button:has-text('Sammlungen')");
   await click(".bookGroups button:has-text('Road trip')");
   await p.locator(".bookGrid .bookTile").first().waitFor();
@@ -506,7 +543,7 @@ try {
   await p.locator(".bookTile").first().waitFor();
   assert.equal(await p.locator(".bookHub h1").count(), 0);
   const picker = p.locator("header .mode-picker");
-  assert.equal(await picker.locator("[aria-pressed=true]").getAttribute("aria-label"), "Ebooks");
+  assert.equal(await picker.locator("[aria-pressed=true]").getAttribute("aria-label"), "Books");
   await picker.getByRole("button", { name: "Audiobooks" }).click();
   await p.locator("main .hero").waitFor();
   assert.equal(await p.locator("main .hero").getByText("Read").count(), 0);
@@ -527,7 +564,13 @@ try {
   }
   assert.equal(await picker.locator("[aria-pressed=true]").getAttribute("aria-label"), "Audiobooks");
   await p.setViewportSize({ width: 360, height: 820 });
-  await picker.getByRole("button", { name: "Ebooks" }).click();
+  await picker.getByRole("button", { name: "Books", exact: true }).click();
+  await click(".dock button:has-text('More')");
+  await click("nav button:has-text('Statistics')");
+  await p.locator(".activity-grid").waitFor();
+  assert.ok(await p.locator(".stats").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await shot("account-stats-mobile");
+  await click(".dock button:has-text('Home')");
   if (process.env.SONORA_PREVIEW) {
     await p.mouse.move(0, 0);
     await p.waitForTimeout(300);
@@ -537,7 +580,7 @@ try {
   }
   await p.setViewportSize({ width: 390, height: 820 });
   await p.locator(".bookTile").first().waitFor();
-  assert.equal(await picker.locator("[aria-pressed=true]").getAttribute("aria-label"), "Ebooks");
+  assert.equal(await picker.locator("[aria-pressed=true]").getAttribute("aria-label"), "Books");
   await p.locator("header input").fill("Coast");
   await click('.bookLayout [aria-label="List view"]');
   await p.locator(".bookList .bookTile").first().waitFor();
@@ -618,6 +661,71 @@ try {
   await shot("pageNumber");
   assert.match(await indicator.innerText(), /Page ≈/);
 
+  // Keep the bulk of a large EPUB unavailable until the first page is readable.
+  const large = Buffer.from(zipSync({
+    ...unzipSync(epub),
+    "illustrations.bin": [new Uint8Array(14_500_000), { level: 0 }],
+  }));
+  const cold = await browser.newPage();
+  cold.setDefaultTimeout(5000);
+  await cold.addInitScript(mockServer);
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let bytes = 0;
+  await cold.route("**/api/items/*/ebook", async (route) => {
+    const header = route.request().headers().range || "";
+    const match = /^bytes=(\d+)-(\d+)$/.exec(header);
+    if (!match) return route.abort();
+    const from = Number(match[1]), to = Number(match[2]);
+    if (from && to < large.length - 1) await gate;
+    else await new Promise((resolve) => setTimeout(resolve, 160));
+    bytes += to - from + 1;
+    await route.fulfill({
+      status: 206,
+      headers: { "Content-Range": `bytes ${from}-${to}/${large.length}` },
+      body: large.subarray(from, to + 1),
+    }).catch(() => {});
+  });
+  await cold.goto(srv.resolvedUrls.local[0]);
+  await cold.locator("nav button:text-is('Books')").click();
+  await cold.locator(".bookTile:has-text('North')").first().click();
+  const before = Date.now();
+  await cold.locator(".bookActions .primary").click();
+  try {
+    await cold.locator(".bookFooter").waitFor();
+    assert.ok(bytes > 0 && bytes < 512 * 1024);
+    console.log("EPUB first page:", bytes, "bytes in", Date.now() - before, "ms");
+    release();
+    await cold.evaluate(async (size) => {
+      const db = await new Promise((resolve) => {
+        const request = indexedDB.open("sonora-reader-v1");
+        request.onsuccess = () => resolve(request.result);
+      });
+      try {
+        for (let attempt = 0; attempt < 100; attempt++) {
+          const cached = await new Promise((resolve, reject) => {
+            const request = db.transaction("books").objectStore("books").get("recent-reader-file");
+            request.onsuccess = () => resolve(request.result?.blob.size);
+            request.onerror = () => reject(request.error);
+          });
+          if (cached === size) return;
+          await new Promise((resolve) => setTimeout(resolve, 150));
+        }
+        throw Error("Background EPUB cache did not complete");
+      } finally {
+        db.close();
+      }
+    }, large.length);
+    assert.equal(bytes, large.length);
+    await cold.reload();
+    await cold.locator("nav button:text-is('Books')").click();
+    await cold.locator(".resumeBook").click();
+    await cold.locator(".bookFooter").waitFor();
+    assert.equal(bytes, large.length);
+  } finally {
+    release();
+    await cold.close();
+  }
   const phone = await browser.newPage({
     hasTouch: true,
     isMobile: true,
@@ -629,7 +737,7 @@ try {
   await phone.addInitScript(mockServer);
   await phone.route("**/api/items/*/ebook", (route) => route.fulfill({ body: epub }));
   await phone.goto(srv.resolvedUrls.local[0]);
-  await phone.locator(".mode-picker [aria-label=Ebooks]").tap();
+  await phone.locator(".mode-picker [aria-label=Books]").tap();
   await phone.locator(".bookTile:has-text('North')").first().tap();
   await phone.locator(".bookActions .primary").tap();
   await phone.locator(".bookFooter").waitFor();

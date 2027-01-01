@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.9](https://github.com/Leine97/Sonora/releases/tag/v0.6.9)
+
+- Switch between Audiobooks and Books (Hörbücher and Bücher in German).
+- Open supported EPUBs before the full download finishes and reuse the last opened book.
+- Cache cover images across launches on Windows and Android.
+- Show Audiobookshelf listening statistics, recent sessions and year in review in both tabs.
+
 ## [0.6.8](https://github.com/Leine97/Sonora/releases/tag/v0.6.8)
 
 - Remove the extra Ebooks heading so both home screens start with your current book.

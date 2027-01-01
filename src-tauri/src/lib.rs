@@ -1,4 +1,5 @@
 mod admin;
+mod artwork;
 mod downloads;
 #[cfg(target_os = "android")]
 mod phone;
@@ -293,6 +294,9 @@ async fn api(
     let verb = method.parse::<Method>().map_err(|e| e.to_string())?;
     let parts = path.split('/').collect::<Vec<_>>();
     let valid = match (method.as_str(), parts.as_slice()) {
+        ("GET", ["", "api", "me", "stats", "year", year]) => {
+            year.len() == 4 && year.bytes().all(|c| c.is_ascii_digit())
+        }
         (
             "GET",
             ["", "api", "me"]
@@ -362,7 +366,7 @@ fn compact_item(row: &mut Value) {
         m.retain(|name, _| {
             matches!(
                 name.as_str(),
-                "media" | "id" | "addedAt" | "mediaType" | "libraryId"
+                "media" | "id" | "addedAt" | "updatedAt" | "mediaType" | "libraryId"
             )
         })
     }
@@ -542,15 +546,36 @@ async fn stream(State(state): State<Shared>, uri: Uri, headers: HeaderMap) -> Re
         path.to_owned()
     };
     let range = headers.get("range").and_then(|v| v.to_str().ok());
+    let cover = if path.ends_with("/cover") && range.is_none() {
+        let login = state.login.lock().await;
+        (login.remember && !login.scope.is_empty() && !login.access.is_empty())
+            .then(|| login.scope.clone())
+    } else {
+        None
+    };
+    let artwork = cover.as_ref().map(|scope| {
+        artwork::Artwork::new(&state.file.with_file_name("artwork"), scope, &target)
+    });
+    if let Some(cache) = &artwork {
+        if let Some(hit) = cache.hit().await {
+            return hit;
+        }
+    }
     let Ok(r) = state
         .request(Method::GET, &target, &Value::Null, range, true)
         .await
     else {
         return StatusCode::BAD_GATEWAY.into_response();
     };
+    if let (Some(cache), Some(scope)) = (artwork, cover) {
+        if state.login.lock().await.scope == scope {
+            return cache.response(r).await;
+        }
+    }
     let mut builder = Response::builder()
         .status(r.status())
         .header("access-control-allow-origin", "*")
+        .header("access-control-expose-headers", "content-range")
         .header("cache-control", "private, no-store")
         .header("content-security-policy", "default-src 'none'");
     for key in [

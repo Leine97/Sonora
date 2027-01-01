@@ -1048,35 +1048,6 @@
   translate: -50% -50%;
   max-width: none;
 }
-.readingCalendar {
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  max-width: 500px;
-  margin: 20px 0;
-  background: #191a1e;
-}
-.readingCalendar > div,
-.readingCalendar label {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  margin: 8px 0;
-}
-.readingCalendar section {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  text-align: center;
-  gap: 6px;
-  padding: 8px 0;
-}
-.readingCalendar section span {
-  padding: 8px 0;
-  border-radius: 8px;
-  background: #ffffff08;
-}
 @media (max-width: 650px), (max-height: 540px) {
   .readerPanel .readingTabs + .readingOptions {
     min-height: min(396px, calc(100dvh - 220px));
@@ -1126,44 +1097,4 @@
   box-shadow:
     0 0 0 3px #191a1e,
     0 0 0 5px var(--green);
-}
-
-.readingNumbers {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  max-width: 500px;
-  margin: 12px 0;
-}
-.readingNumbers > div {
-  background: var(--panel);
-  border-radius: 14px;
-  padding: 14px 6px;
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  text-align: center;
-}
-.readingNumbers b {
-  font-size: clamp(17px, 4vw, 23px);
-}
-.readingNumbers small {
-  font-size: 12px;
-  line-height: 1.28;
-  color: var(--muted);
-}
-.readingCalendar progress {
-  width: 100%;
-  height: 7px;
-  display: block;
-  margin: 10px 0;
-  accent-color: var(--green);
-}
-.bookHub .readingCalendar label {
-  flex-direction: row;
-  font-size: 12px;
-}
-.readingCalendar > div:first-child button {
-  min-width: 36px;
-  min-height: 36px;
 }

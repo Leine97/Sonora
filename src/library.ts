@@ -27,6 +27,7 @@ export type Book = {
   libraryId?: string;
   numTracks?: number;
   ebookFormat?: string;
+  updatedAt?: number;
   needsDetails?: boolean;
   language?: string;
   tracks: Track[];
@@ -172,6 +173,7 @@ function normalize(item: any, media: string, split = resolver()): Book {
     duration: m.duration || 0,
     chapters: m.chapters || [],
     added: item.addedAt,
+    updatedAt: item.updatedAt,
   };
   if (item.mediaType === "podcast" || m.episodes) {
     book.episodes = (m.episodes || [])

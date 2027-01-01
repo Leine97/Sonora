@@ -1,4 +1,5 @@
-import { get, setMany, delMany, createStore } from "idb-keyval";
+import { get, set, del, setMany, delMany, createStore } from "idb-keyval";
+import { EpubSource, recentLimit } from "./epubSource";
 import {
   api,
   type Connection as Session,
@@ -18,6 +19,7 @@ export type Book = {
   Overview: string;
   ProductionYear: string;
   DateCreated: number;
+  updatedAt?: number;
   format: string;
   anchor?: string;
   UserData?: { Played?: boolean; IsFavorite?: boolean };
@@ -34,6 +36,7 @@ export function ebook(b: Title, progress?: Progress): Book {
     Overview: b.description,
     ProductionYear: b.year,
     DateCreated: b.added || 0,
+    updatedAt: b.updatedAt,
     format: b.ebookFormat || "",
     progress,
   };
@@ -57,7 +60,6 @@ export type Position = {
   chapter?: string;
   dirty?: boolean;
   marks?: Mark[];
-  seconds?: number;
   pace?: number;
 };
 export const scope = (s: Session) =>
@@ -110,10 +112,35 @@ export const diskKey = (s: Session, id: string) =>
   "ebook:" + scope(s) + ":" + id;
 export const savedInfo = (s: Session, b: Book) =>
   get<Saved>(diskKey(s, b.Id), store);
-export const saved = (s: Session, b: Book) =>
-  get<Blob>("file:" + diskKey(s, b.Id), store);
+// A single replaceable slot, separate from explicit offline downloads.
+const recentKey = "recent-reader-file";
+type Recent = { id: string; expires: number; blob: Blob };
+export const forgetRecentBook = () => del(recentKey, store);
+const recentId = (s: Session, b: Book) =>
+  JSON.stringify([scope(s), b.Id, b.format, b.updatedAt ?? b.DateCreated]);
+const canCache = (s: Session) =>
+  !s.offline && !!s.scope && s.remember !== false && s.download;
+
+export async function saved(s: Session, b: Book, retry = false) {
+  const file = await get<Blob>("file:" + diskKey(s, b.Id), store);
+  if (file || retry || !canCache(s)) return file;
+  const recent = await get<Recent>(recentKey, store);
+  if (recent && recent.expires > Date.now() && recent.id === recentId(s, b))
+    return recent.blob;
+}
+export async function cacheOpenedBook(s: Session, b: Book, source: Blob | EpubSource) {
+  if (!canCache(s) || source.size > recentLimit) return;
+  const blob = source instanceof EpubSource ? await source.complete() : source;
+  await set(recentKey, {
+    id: recentId(s, b),
+    expires: Date.now() + 24 * 3600 * 1000,
+    blob,
+  }, store);
+}
 export const remove = (s: Session, b: Book) =>
   delMany([diskKey(s, b.Id), "file:" + diskKey(s, b.Id)], store);
+export const bookUrl = (s: Session, b: Book) =>
+  s.media + "/api/items/" + encodeURIComponent(b.Id) + "/ebook";
 export async function fetchBook(s: Session, b: Book, signal?: AbortSignal) {
   if (s.offline)
     throw Error(
@@ -123,8 +150,8 @@ export async function fetchBook(s: Session, b: Book, signal?: AbortSignal) {
       ),
     );
   const response = await fetch(
-    s.media + "/api/items/" + encodeURIComponent(b.Id) + "/ebook",
-    { signal },
+    bookUrl(s, b),
+    { signal, priority: "high" },
   );
   if (!response.ok)
     throw Error(
@@ -155,19 +182,4 @@ export async function download(s: Session, b: Book) {
     ],
     store,
   );
-}
-
-export const dayKey = (date: Date) =>
-  [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
-export const days = (id: string): Record<string, number> =>
-  JSON.parse(localStorage.getItem("days:" + id) || "{}");
-export function track(id: string, seconds: number) {
-  const d = days(id),
-    today = dayKey(new Date());
-  d[today] = (d[today] || 0) + seconds;
-  localStorage.setItem("days:" + id, JSON.stringify(d));
 }

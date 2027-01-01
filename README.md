@@ -15,7 +15,7 @@
 
 - Start a book at your desk and pick up where you left off on your phone.
 - Read EPUB, PDF and CBZ books offline, highlight passages and keep notes.
-- Save your favorite fonts and page colors, set a daily reading goal and track your streak.
+- Customize fonts and page colors, and see your Audiobookshelf listening stats across devices.
 - Find books by title, author or narrator, or browse your series, collections and playlists.
 - Download a whole book for a trip or let Sonora keep the next five chapters ready.
 - Sync favorites across devices, queue your next listen and bookmark a passage.

@@ -40,7 +40,7 @@ declare module "foliate-js/view.js" {
     ):
       | { index: number; anchor?: number | ((d: Document) => Range | Element) }
       | undefined;
-    open(file: File): Promise<void>;
+    open(file: File | import("./epubSource").EpubSource): Promise<void>;
     init(options: {
       lastLocation?: string | { fraction: number };
     }): Promise<void>;

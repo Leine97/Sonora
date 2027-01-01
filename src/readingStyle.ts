@@ -106,6 +106,18 @@ export function palette(p: Prefs, now: Date, dark: boolean) {
   return i === 10 ? [p.paper, p.ink] : themes[i] || themes[0];
 }
 const sources = [literata, "", "", "", "", lora, merri, atkinson, dyslexic];
+export function filterResources(v: View, font: number) {
+  // Foliate resolves every @font-face before rendering, even for overridden fonts.
+  const usePublisher =
+    font === 4 || v.book.rendition?.layout === "pre-paginated";
+  const embeddedFont =
+    /^(font\/|application\/(?:x-)?(?:font-|vnd\.ms-opentype|vnd\.ms-fontobject))/i;
+  v.book.transformTarget?.addEventListener("load", (e) => {
+    const d = (e as CustomEvent).detail;
+    if (d.isScript || (!usePublisher && embeddedFont.test(d.type)))
+      d.allow = false;
+  });
+}
 export const fontNames = () => [
   "Literata",
   "Georgia",

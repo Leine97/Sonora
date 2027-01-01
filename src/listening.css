@@ -198,6 +198,105 @@ button.pin-download {
 }
 .stats {
   max-width: 1000px;
+  container-type: inline-size;
+}
+.year-review {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 6px 18px;
+  background: #ffffff05;
+}
+.year-review button svg:first-child,
+.recent-sessions button {
+  color: var(--green);
+}
+.year-review button b {
+  margin-right: auto;
+}
+.year-review button[aria-expanded=true] svg:last-child {
+  transform: rotate(180deg);
+}
+.account-totals, .review-grid {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px;
+  padding: 26px 0;
+  text-align: center;
+  font-size: clamp(11px, 2cqi, 14px);
+  color: var(--muted);
+}
+.account-totals b, .review-grid b {
+  display: block;
+  color: white;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.account-totals b {
+  font-size: clamp(17px, 5cqi, 36px);
+  letter-spacing: -.04em;
+  margin-bottom: 4px;
+}
+.review-grid {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  text-align: left;
+}
+.review-grid b { margin-top: 5px; }
+.recent-sessions .listen-row + .listen-row {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+  font-size: 14px;
+}
+.recent-sessions span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.recent-sessions small, .activity small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.recent-sessions button { font-size: 12px; }
+.stats .activity, .stats .recent-sessions {
+  background: var(--panel);
+}
+.activity-grid {
+  display: grid;
+  grid-template-rows: repeat(7,auto);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(10px,1fr);
+  gap: 3px;
+  overflow-x: auto;
+  padding: 5px 2px;
+  margin: 14px 0 8px;
+}
+.activity-grid button {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: #ffffff0d;
+}
+.activity-grid button:is(:hover,[aria-pressed=true]) {
+  outline: 1px solid white;
+  outline-offset: 0;
+}
+@container (min-width: 800px) {
+  .stats-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0,1fr);
+    gap: 18px;
+    align-items: start;
+  }
+}
+@container (max-width: 460px) {
+  .review-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .account-totals { gap: 5px; }
+  .stats .listen-card { padding: 14px; }
+  .stats .listen-row { gap: 6px; font-size: 13px; }
+  .stats select { font-size: 12px; }
 }
 .stats .listen-card {
   padding: 24px 30px;

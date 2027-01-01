@@ -3,7 +3,7 @@ import { View, type Location } from "foliate-js/view.js";
 import { invoke } from "@tauri-apps/api/core";
 import { get, set } from "idb-keyval";
 import { t, type Mark, store } from "./bookStore";
-import { style, type Prefs } from "./readingStyle";
+import { filterResources, style, type Prefs } from "./readingStyle";
 import {
   Bookmark,
   Search,
@@ -287,7 +287,7 @@ export function Preview({
   ink,
   font,
 }: {
-  file: File;
+  file: File | import("./epubSource").EpubSource;
   fraction: number;
   p: Prefs;
   paper: string;
@@ -322,10 +322,7 @@ export function Preview({
           v.book.destroy?.();
           return;
         }
-        v.book.transformTarget?.addEventListener("load", (e) => {
-          const d = (e as CustomEvent).detail;
-          if (d.isScript) d.allow = false;
-        });
+        filterResources(v, p.font);
         style(
           v,
           {

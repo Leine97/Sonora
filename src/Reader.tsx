@@ -1,4 +1,5 @@
 import { countWords, remaining, useReadingProgress } from "./readingProgress";
+import { EpubSource, openEpub } from "./epubSource";
 import React, { useEffect, useRef, useState } from "react";
 import {
   RotateCcw,
@@ -28,6 +29,8 @@ import {
   key,
   scope,
   saved,
+  bookUrl,
+  cacheOpenedBook,
   fetchBook,
   format,
   sync,
@@ -36,9 +39,9 @@ import {
 } from "./bookStore";
 
 import { get } from "idb-keyval";
-import { store, track } from "./bookStore";
+import { store } from "./bookStore";
 import { collapse, compare } from "foliate-js/epubcfi.js";
-import { style, defaults, palette, phoneLayout, type Prefs } from "./readingStyle";
+import { style, defaults, filterResources, palette, phoneLayout, type Prefs } from "./readingStyle";
 import ReadingOptions from "./ReadingOptions";
 import { Lookup, Discover, Timeline, Preview } from "./ReaderTools";
 import { ComicPages } from "./ComicPages";
@@ -51,6 +54,7 @@ function listen<T>(node: EventTarget, event: string, fn: (data: T) => void) {
   node.addEventListener(event, (e) => fn((e as CustomEvent<T>).detail));
 }
 export default function Reader({
+  fullFile,
   s,
   book,
   close,
@@ -59,6 +63,7 @@ export default function Reader({
   read,
 }: {
   next?: Book;
+  fullFile: boolean;
   read: (i: Book) => void;
   s: Session;
   book: Book;
@@ -103,7 +108,7 @@ export default function Reader({
   const [font, loaded] = useState(""),
     [version, reload] = useState(0),
     [battery, charge] = useState(""),
-    [file, source] = useState<File>();
+    [file, source] = useState<File | EpubSource>();
   const [image, zoomIn] = useState(""),
     [zoom, magnify] = useState(1),
     [footnote, foot] = useState(""),
@@ -111,7 +116,7 @@ export default function Reader({
     [ruler, move] = useState(45),
     [pin, put] = useState("");
   const comic = ["cbz", "zip"].includes(book.format);
-  const started = useRef(Date.now()),
+  const sessionSeconds = useRef(0),
     active = useRef(Date.now()),
     [awake, wake] = useState(true),
     words = useRef(0);
@@ -398,8 +403,14 @@ export default function Reader({
     select(undefined);
     write("");
   }
+  useEffect(() => () => {
+    void screenMode(false, false).catch(() => {});
+  }, []);
+  const publisherFonts = prefs.font === 4 && book.format === "epub";
   useEffect(() => {
     const box = modal.current!;
+    report(undefined);
+    source(undefined);
     box.showModal();
 
     const v = new View();
@@ -442,11 +453,7 @@ export default function Reader({
           0,
           Math.min(15, Math.round((now - last) / 1000)),
         );
-        state.current.seconds = (state.current.seconds || 0) + elapsed;
-        if (elapsed) {
-          track(readerID, elapsed);
-          store();
-        }
+        sessionSeconds.current += elapsed;
       }
       last = now;
     };
@@ -726,9 +733,7 @@ export default function Reader({
       }
     });
     async function start() {
-      const cached = await saved(s, book).catch(() => undefined);
-      if (signal.aborted) return;
-      const blob = cached || (await fetchBook(s, book, signal));
+      const cached = await saved(s, book, fullFile).catch(() => undefined);
       if (signal.aborted) return;
       const ext = format(book);
       if (["cbr", "cb7", "cbt", "7z", "rar"].includes(ext))
@@ -738,19 +743,23 @@ export default function Reader({
             "Dieses Archivformat wird noch nicht unterstützt. Verwende eine CBZ-Datei.",
           ),
         );
-      const file = new File([blob], "book." + (ext === "zip" ? "cbz" : ext), {
-        type: blob.type,
-      });
+      const partial = !cached && !s.offline && !fullFile && ext === "epub"
+        ? await openEpub(bookUrl(s, book), signal).catch(() => undefined)
+        : undefined;
+      if (signal.aborted) return;
+      const blob = cached || partial || (await fetchBook(s, book, signal));
+      if (signal.aborted) return;
+      const file = blob instanceof EpubSource ? blob :
+        new File([blob], "book." + (ext === "zip" ? "cbz" : ext), {
+          type: blob.type,
+        });
       await v.open(file);
       if (signal.aborted) {
         if (v.lastLocation) v.close();
         v.book.destroy?.();
         return;
       }
-      v.book.transformTarget?.addEventListener("load", (e) => {
-        const d = (e as CustomEvent).detail;
-        if (d.isScript) d.allow = false;
-      });
+      filterResources(v, current.current.prefs.font);
       if (!v.book.sections.length)
         throw Error(t("No readable chapters.", "Keine lesbaren Kapitel."));
 
@@ -765,10 +774,12 @@ export default function Reader({
       const p = state.current;
       await v.init({
         lastLocation:
-          book.anchor ||
+          (!loc && book.anchor) ||
           p.cfi ||
           (p.fraction ? { fraction: p.fraction } : undefined),
       });
+      if (!cached && !signal.aborted)
+        void cacheOpenedBook(s, book, blob).catch(() => {});
     }
     // Cover storage, network and parsing, not just the final page layout.
     noPosition = window.setTimeout(() => {
@@ -807,9 +818,8 @@ export default function Reader({
       }
       v.remove();
       box.close();
-      void screenMode(false, false).catch(() => {});
     };
-  }, []);
+  }, [publisherFonts]);
   const request = useRef(0);
   async function search(term = phrase, earlier = prior) {
     const v = view.current,
@@ -973,20 +983,7 @@ export default function Reader({
           loc?.location?.total ||
           1,
   );
-  const session = Math.floor(
-    ((state.current.seconds || 0) - started.current) / 60,
-  );
-  const finishDate = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() +
-      Math.max(
-        0,
-        Math.ceil(
-          bookTime / (Number(localStorage.getItem("goal:" + readerID)) || 20),
-        ) - 1,
-      ),
-  );
+  const session = Math.floor(sessionSeconds.current / 60);
   return (
     <dialog
       className="bookReader"
@@ -1007,7 +1004,7 @@ export default function Reader({
         ref={host}
         onClick={(e) => tap(e.clientX / innerWidth)}
       />
-      {comic && loc && file && view.current && (
+      {comic && loc && file instanceof File && view.current && (
         <div
           className="bookPage"
           style={{ filter: "contrast(" + prefs.contrast + "%)" }}
@@ -1379,10 +1376,6 @@ export default function Reader({
                     <p>
                       {bookTime} min · {t("Book remaining", "Restzeit im Buch")}
                     </p>
-                    <p>
-                      {t("At your daily goal", "Bei deinem Tagesziel")} ·{" "}
-                      {finishDate.toLocaleDateString(t("en-GB", "de-DE"))}
-                    </p>
                     {state.current.pace && (
                       <p>
                         {state.current.pace} {t("words/min", "Wörter/min")}
@@ -1399,7 +1392,7 @@ export default function Reader({
               file &&
               view.current &&
               loc &&
-              (comic ? (
+              (comic && file instanceof File ? (
                 <ComicPages
                   grid
                   v={view.current}

@@ -1,4 +1,3 @@
-import { ReadingStats } from "./ReadingStats";
 import React, { useEffect, useState, useRef } from "react";
 import {
   BookOpen,
@@ -309,6 +308,7 @@ export default function BookLibrary({
     .filter((i) => pos(i).at)
     .sort((a, b) => pos(b).at - pos(a).at);
   function read(i: Book) {
+    setAttempt(0);
     select(undefined);
     open(i);
   }
@@ -590,7 +590,7 @@ export default function BookLibrary({
             recent.filter((i) => i.UserData?.Played),
           )}
           {!items.length && !loading && !error && (
-            <p>{t("No ebooks found.", "Keine E-Books gefunden.")}</p>
+            <p>{t("No books found.", "Keine Bücher gefunden.")}</p>
           )}
         </>
       ) : grouped && !filter ? (
@@ -674,36 +674,6 @@ export default function BookLibrary({
               </p>
             )}
           </div>
-        </>
-      ) : page === "Reading stats" && !focusList ? (
-        <>
-          <div className="readingNumbers">
-            <div>
-              <b>{items.filter((i) => i.UserData?.Played).length}</b>
-              <small>{t("Finished", "Gelesen")}</small>
-            </div>
-            <div>
-              <b>
-                {Math.floor(
-                  items.reduce((a, i) => a + (pos(i).seconds || 0), 0) / 60,
-                )}{" "}
-                min
-              </b>
-              <small>{t("On this device", "Auf diesem Gerät")}</small>
-            </div>
-            <div>
-              <b>
-                {items.reduce((a, i) => a + (pos(i).marks?.length || 0), 0)}
-              </b>
-              <small>{t("Passages", "Textstellen")}</small>
-            </div>
-          </div>
-          <ReadingStats
-            id={scope(s)}
-            total={items.reduce((a, i) => a + (pos(i).seconds || 0), 0)}
-            online={!s.offline}
-          />
-          {shelf(t("Reading history", "Leseverlauf"), recent)}
         </>
       ) : (
         bookGrid
@@ -838,6 +808,7 @@ export default function BookLibrary({
         >
           <React.Suspense fallback={<LoaderCircle className="spin" />}>
             <Reader
+              fullFile={attempt > 0}
               retry={retryReader}
               s={s}
               book={reading}

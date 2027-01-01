@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   History,
@@ -572,6 +572,14 @@ export function SeriesOverview({
 }
 
 type Stats = {
+  recentSessions?: {
+    id: string;
+    updatedAt: number;
+    libraryItemId: string;
+    displayTitle?: string;
+    mediaMetadata?: { title?: string };
+    timeListening: number;
+  }[];
   totalTime: number;
   days: Record<string, number>;
   items: Record<
@@ -617,6 +625,160 @@ function example(d?: Library): Stats {
     ),
   };
 }
+type Review = {
+  totalListeningTime: number;
+  totalListeningSessions: number;
+  numBooksFinished: number;
+  topAuthors?: { name: string }[];
+  topGenres?: { genre: string }[];
+  mostListenedNarrator?: { name: string };
+};
+function YearReview() {
+  const year = new Date().getFullYear() - 1;
+  const [expanded, toggle] = useState(false);
+  const [review, set] = useState<Review | null>();
+  useEffect(() => {
+    if (!expanded || review) return;
+    let active = true;
+    api("me/stats/year/" + year)
+      .then((r) => {
+        if (active) set(Number.isFinite(r?.totalListeningTime) ? r : null);
+      })
+      .catch(() => {
+        if (active) set(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [expanded, year]);
+  return (
+    <section className="year-review">
+      <button
+        className="listen-row"
+        aria-expanded={expanded}
+        onClick={() => toggle(!expanded)}
+      >
+        <CalendarDays />
+        <b>
+          {t("Year in review", "Jahresrückblick")} · {year}
+        </b>
+        <ChevronDown />
+      </button>
+      {expanded &&
+        (!review ? (
+          <p>
+            {review === null
+              ? t(
+                  "Year in review unavailable.",
+                  "Jahresrückblick nicht verfügbar.",
+                )
+              : tr("Loading")}
+          </p>
+        ) : (
+          <div className="review-grid">
+            <span>
+              {t("Listening time", "Hörzeit")}
+              <b>{lengthOf(review.totalListeningTime)}</b>
+            </span>
+            <span>
+              {t("Sessions", "Sitzungen")}
+              <b>{review.totalListeningSessions}</b>
+            </span>
+            <span>
+              {t("Books finished", "Bücher beendet")}
+              <b>{review.numBooksFinished}</b>
+            </span>
+            {review.topAuthors?.length ? (
+              <span>
+                {t("Top author", "Meistgehörter Autor")}
+                <b>{review.topAuthors[0].name}</b>
+              </span>
+            ) : null}
+            {review.topGenres?.length ? (
+              <span>
+                {t("Top genre", "Meistgehörtes Genre")}
+                <b>{review.topGenres[0].genre}</b>
+              </span>
+            ) : null}
+            {review.mostListenedNarrator?.name && (
+              <span>
+                {t("Top narrator", "Meistgehörter Sprecher")}
+                <b>{review.mostListenedNarrator.name}</b>
+              </span>
+            )}
+          </div>
+        ))}
+    </section>
+  );
+}
+
+function Activity({ stats, loc }: { stats: Stats; loc: string }) {
+  const year = dates(365);
+  const [selected, choose] = useState(364);
+  const grid = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (grid.current) grid.current.scrollLeft = grid.current.scrollWidth;
+  }, []);
+  const selectedDay = year[selected];
+  const start = (year[0].day.getDay() + 6) % 7;
+  const count = year.filter(({ key }) => stats.days?.[key] > 0).length;
+  return (
+    <section className="listen-card activity">
+      <b>
+        {t("Last 365 days", "Letzte 365 Tage")} · {count} {t("active", "aktiv")}
+      </b>
+      <div
+        ref={grid}
+        className="activity-grid"
+        role="group"
+        aria-label={t("Listening activity", "Höraktivität")}
+      >
+        {year.map(({ key, day }, i) => {
+          const value = Number(stats.days?.[key]) || 0;
+          const label = day.toLocaleDateString(loc) + " · " + lengthOf(value);
+          return (
+            <button
+              key={key}
+              aria-label={label}
+              title={label}
+              tabIndex={i === selected ? 0 : -1}
+              aria-pressed={i === selected}
+              onClick={() => choose(i)}
+              onKeyDown={(e) => {
+                const delta = (
+                  {
+                    ArrowUp: -1,
+                    ArrowDown: 1,
+                    ArrowRight: 7,
+                    ArrowLeft: -7,
+                  } as Record<string, number>
+                )[e.key];
+                if (!delta) return;
+                e.preventDefault();
+                const next = Math.max(0, Math.min(364, i + delta));
+                choose(next);
+                (
+                  e.currentTarget.parentElement?.children[next] as HTMLElement
+                )?.focus();
+              }}
+              style={{
+                gridRowStart: i === 0 ? start + 1 : undefined,
+                background: value
+                  ? `rgba(187,255,104,${Math.min(1, 0.24 + value / 7200)})`
+                  : undefined,
+              }}
+            />
+          );
+        })}
+      </div>
+      <small>
+        {selectedDay.day.toLocaleDateString(loc, { dateStyle: "long" })} ·{" "}
+        {lengthOf(stats.days?.[selectedDay.key] || 0)}
+      </small>
+    </section>
+  );
+}
+
 export function Statistics({
   c,
   d,
@@ -631,10 +793,12 @@ export function Statistics({
   const [stats, set] = useState<Stats>(),
     [n, count] = useState(7),
     [selected, selectDay] = useState<number>(),
-    [error, fail] = useState(false);
+    [error, fail] = useState(false),
+    [all, showAll] = useState(false);
   useEffect(() => {
     let current = true;
     fail(false);
+    set(undefined);
     if (!c.media) set(example(d));
     else if (!c.offline)
       api("me/listening-stats")
@@ -655,6 +819,10 @@ export function Statistics({
   const max = Math.max(60, ...days.map((a) => a.value)),
     sum = days.reduce((a, b) => a + b.value, 0);
   const loc = german() ? "de-DE" : "en-GB";
+  const sessions = stats?.recentSessions || [];
+  const streak = dates(Object.keys(stats?.days || {}).length + 1)
+    .reverse()
+    .findIndex(({ key }) => !stats?.days?.[key]);
   const top = Object.entries(stats?.items || {})
     .filter(([, v]) => v.timeListening > 0)
     .sort((a, b) => b[1].timeListening - a[1].timeListening)
@@ -677,77 +845,137 @@ export function Statistics({
         <p>{tr("Loading")}</p>
       ) : (
         <>
-          <div className="listen-card">
-            <div className="listen-row">
-              <b>{t("Listening time", "Hörzeit")}</b>
-              <select
-                aria-label={t("Period", "Zeitraum")}
-                value={n}
-                onChange={(e) => {
-                  selectDay(undefined);
-                  count(+e.target.value);
-                }}
-              >
-                {[7, 30].map((i) => (
-                  <option key={i} value={i}>
-                    {t("Last ", "Letzte ")}
-                    {i}
-                    {t(" days", " Tage")}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="listen-row">
-              <strong>{lengthOf(sum)}</strong>
-              {selected !== undefined && (
-                <span aria-live="polite">
-                  {days[selected].day.toLocaleDateString(loc, {
-                    day: "numeric",
-                    month: "short",
-                  })}{" "}
-                  · {lengthOf(days[selected].value)}
-                </span>
-              )}
-            </div>
-            <div className="week">
-              {days.map(({ day, value }, i) => (
-                <button
-                  key={i}
-                  aria-pressed={i === selected}
-                  onClick={() => selectDay(i === selected ? undefined : i)}
-                  aria-label={
-                    day.toLocaleDateString(loc) + " · " + lengthOf(value)
-                  }
-                  title={day.toLocaleDateString(loc) + " · " + lengthOf(value)}
-                >
-                  <i
-                    style={{ height: Math.max(2, (value / max) * 100) + "%" }}
-                  />
-                  {n === 7 && (
-                    <small>
-                      {day.toLocaleDateString(loc, { weekday: "short" })}
-                    </small>
-                  )}
-                </button>
-              ))}
-            </div>
-            <div className="listen-row totals">
-              <span>
-                <CalendarDays />
-                {t("Active days", "Aktive Tage")}{" "}
-                <b>
-                  {days.filter((a) => a.value).length}/{n}
-                </b>
-              </span>
-              <span>
-                {t("Daily average", "Tagesdurchschnitt")}{" "}
-                <b>{lengthOf(sum / n)}</b>
-              </span>
-              <span>
-                {t("All time", "Insgesamt")} <b>{lengthOf(stats.totalTime)}</b>
-              </span>
-            </div>
+          {c.media && <YearReview />}
+          <div className="account-totals">
+            <span>
+              <b>{Object.keys(stats.items || {}).length.toLocaleString(loc)}</b>
+              {t("Items listened to", "Gehörte Medien")}
+            </span>
+            <span>
+              <b>{Object.keys(stats.days || {}).length.toLocaleString(loc)}</b>
+              {t("Days listened", "Gehörte Tage")}
+            </span>
+            <span>
+              <b>{Math.round(stats.totalTime / 60).toLocaleString(loc)}</b>
+              {t("Minutes listened", "Gehörte Minuten")}
+            </span>
           </div>
+          <div className={sessions.length ? "stats-columns" : ""}>
+            <div className="listen-card">
+              <div className="listen-row">
+                <b>{t("Listening time", "Hörzeit")}</b>
+                <select
+                  aria-label={t("Period", "Zeitraum")}
+                  value={n}
+                  onChange={(e) => {
+                    selectDay(undefined);
+                    count(+e.target.value);
+                  }}
+                >
+                  {[7, 30].map((i) => (
+                    <option key={i} value={i}>
+                      {t("Last ", "Letzte ")}
+                      {i}
+                      {t(" days", " Tage")}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="listen-row">
+                <strong>{lengthOf(sum)}</strong>
+                {selected !== undefined && (
+                  <span aria-live="polite">
+                    {days[selected].day.toLocaleDateString(loc, {
+                      day: "numeric",
+                      month: "short",
+                    })}{" "}
+                    · {lengthOf(days[selected].value)}
+                  </span>
+                )}
+              </div>
+              <div className="week">
+                {days.map(({ day, value }, i) => (
+                  <button
+                    key={i}
+                    aria-pressed={i === selected}
+                    onClick={() => selectDay(i === selected ? undefined : i)}
+                    aria-label={
+                      day.toLocaleDateString(loc) + " · " + lengthOf(value)
+                    }
+                    title={
+                      day.toLocaleDateString(loc) + " · " + lengthOf(value)
+                    }
+                  >
+                    <i
+                      style={{ height: Math.max(2, (value / max) * 100) + "%" }}
+                    />
+                    {n === 7 && (
+                      <small>
+                        {day.toLocaleDateString(loc, { weekday: "short" })}
+                      </small>
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div className="listen-row totals">
+                <span>
+                  <CalendarDays />
+                  {t("Active days", "Aktive Tage")}{" "}
+                  <b>
+                    {days.filter((a) => a.value).length}/{n}
+                  </b>
+                </span>
+                <span>
+                  {t("Daily average", "Tagesdurchschnitt")}{" "}
+                  <b>{lengthOf(sum / n)}</b>
+                </span>
+                <span>
+                  {t("Best day", "Bester Tag")}{" "}
+                  <b>{lengthOf(Math.max(...days.map((a) => a.value)))}</b>
+                </span>
+                <span>
+                  {t("Current streak", "Serie")}{" "}
+                  <b>
+                    {streak}{" "}
+                    {t(
+                      streak === 1 ? "day" : "days",
+                      streak === 1 ? "Tag" : "Tage",
+                    )}
+                  </b>
+                </span>
+              </div>
+            </div>
+            {sessions.length > 0 && (
+              <section className="listen-card recent-sessions">
+                <div className="listen-row">
+                  <b>{t("Recent sessions", "Letzte Sitzungen")}</b>
+                  {sessions.length > 5 && (
+                    <button onClick={() => showAll(!all)}>
+                      {all ? t("Show less", "Weniger") : tr("Show all")}
+                    </button>
+                  )}
+                </div>
+                {sessions.slice(0, all ? 10 : 5).map((s) => (
+                  <div className="listen-row" key={s.id}>
+                    <span>
+                      {s.displayTitle ||
+                        s.mediaMetadata?.title ||
+                        stats.items?.[s.libraryItemId]?.mediaMetadata?.title ||
+                        tr("Audiobook")}
+                      <small>
+                        {new Date(s.updatedAt).toLocaleString(loc, {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                      </small>
+                    </span>
+                    <b>{clock(Number(s.timeListening))}</b>
+                  </div>
+                ))}
+              </section>
+            )}
+          </div>
+          <Activity stats={stats} loc={loc} />
           <h2>{t("Most listened · All time", "Meistgehört · Insgesamt")}</h2>
           {!top.length && (
             <p>{t("No listening sessions yet.", "Noch keine Hörsitzungen.")}</p>
