@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.6](https://github.com/Leine97/Sonora/releases/tag/v0.6.6)
+
+- Keep the reading footer the same color and size when switching progress indicators.
+- Remove the redundant Back and Forward buttons from Reading tools.
+
 ## [0.6.5](https://github.com/Leine97/Sonora/releases/tag/v0.6.5)
 
 - Fit more text on phone screens with smaller default margins and tighter spacing.

@@ -416,7 +416,7 @@
   width: 20px;
   height: 20px;
 }
-.bookReader button:hover:not(.readerShade, .paperSample) {
+.bookReader button:hover:not(.readerShade, .paperSample, .bookFooter) {
   background: #ffffff12;
 }
 .bookFooter {
@@ -778,7 +778,9 @@
   }
 }
 
-.bookFooter {
+.bookReader .bookFooter {
+  transition: none;
+  -webkit-tap-highlight-color: transparent;
   display: grid;
   align-items: center;
   min-height: 23px;
@@ -787,6 +789,13 @@
   opacity: 0.85;
   font-variant-numeric: tabular-nums;
   color: inherit;
+}
+.bookReader .bookFooter:active {
+  transform: none;
+}
+.bookReader .bookFooter:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: -2px;
 }
 .bookFooter span:nth-child(2) {
   text-align: center;

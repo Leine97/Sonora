@@ -33,12 +33,6 @@ declare module "foliate-js/view.js" {
       setStyles?: (style: string) => void;
       getContents: () => { index: number; doc: Document }[];
     };
-    history: {
-      canGoBack: boolean;
-      canGoForward: boolean;
-      back(): void;
-      forward(): void;
-    };
     lastLocation?: Location;
     getSectionFractions(): number[];
     resolveNavigation(

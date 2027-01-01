@@ -42,7 +42,7 @@ import { style, defaults, palette, phoneLayout, type Prefs } from "./readingStyl
 import ReadingOptions from "./ReadingOptions";
 import { Lookup, Discover, Timeline, Preview } from "./ReaderTools";
 import { ComicPages } from "./ComicPages";
-import { Grid2X2, Ellipsis, ArrowRight } from "lucide-react";
+import { Grid2X2, Ellipsis } from "lucide-react";
 // EPUB NCX leaves explicitly set subitems to null.
 function flatten(nodes?: Toc[] | null): Toc[] {
   return (nodes ?? []).flatMap((n) => [n, ...flatten(n.subitems)]);
@@ -1312,28 +1312,6 @@ export default function Reader({
 
             {panel === "extra" && loc && (
               <>
-                <div>
-                  <button
-                    disabled={!view.current?.history.canGoBack}
-                    onClick={() => {
-                      view.current?.history.back();
-                      display();
-                    }}
-                  >
-                    <ArrowLeft />
-                    {t("Back", "Zurück")}
-                  </button>
-                  <button
-                    disabled={!view.current?.history.canGoForward}
-                    onClick={() => {
-                      view.current?.history.forward();
-                      display();
-                    }}
-                  >
-                    {t("Forward", "Vorwärts")}
-                    <ArrowRight />
-                  </button>
-                </div>
                 <button
                   className="readerRow"
                   onClick={() => {

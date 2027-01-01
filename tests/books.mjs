@@ -273,7 +273,18 @@ try {
     document.querySelector(".bookFooter span").textContent.startsWith("9 min"),
   );
   assert.match(await indicator.innerText(), /in chapter/);
-  await click(".bookFooter");
+  const footer = p.locator(".bookFooter");
+  const footerStyle = () => footer.evaluate((el) => {
+    const { color, backgroundColor, transform } = getComputedStyle(el);
+    return { color, backgroundColor, transform };
+  });
+  const resting = await footerStyle();
+  await footer.hover();
+  await p.mouse.down();
+  await p.waitForTimeout(200);
+  assert.deepEqual(await footerStyle(), resting);
+  await p.mouse.up();
+  assert.deepEqual(await footerStyle(), resting);
   assert.match(await indicator.innerText(), /in book/);
   await click(".bookFooter");
   assert.match(await indicator.innerText(), /Page ≈ 1 \/ 9/);
@@ -374,6 +385,7 @@ try {
   await click(".readerPanel button");
 
   await click('.readerTop [title="Reading tools"]');
+  assert.equal(await p.locator(".readerPanel").getByRole("button", { name: /^(Back|Forward)$/ }).count(), 0);
   await click('.readerPanel button:has-text("Page overview")');
   await p.locator(".pageGrid foliate-view").first().waitFor();
   await p.waitForTimeout(650);
@@ -651,6 +663,11 @@ try {
   await phone.waitForTimeout(500);
   if (process.env.SONORA_PREVIEW)
     await phone.screenshot({path: join(process.env.SONORA_PREVIEW, "classic.png")});
+  const phoneFooter = phone.locator(".bookFooter");
+  const ink = await phoneFooter.evaluate((el) => getComputedStyle(el).color);
+  await phoneFooter.tap();
+  await phone.waitForTimeout(200);
+  assert.equal(await phoneFooter.evaluate((el) => getComputedStyle(el).color), ink);
   await phone.close();
   assert.deepEqual(errors, []);
   console.log(
