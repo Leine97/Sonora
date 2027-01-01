@@ -990,6 +990,7 @@ export default function Reader({
   return (
     <dialog
       className="bookReader"
+      data-clock-below={android && !prefs.clockBesideCamera}
       ref={modal}
       style={{ background: paper, color: ink }}
       onCancel={(e) => {

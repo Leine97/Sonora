@@ -1,6 +1,8 @@
 package app.sonora.abs
 
 import android.view.KeyEvent
+import android.os.Build
+import android.view.WindowManager.LayoutParams
 import android.content.pm.ActivityInfo
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -85,6 +87,7 @@ class MainActivity : TauriActivity() {
     private var volumePages = false
     private var reading = false
     private var statusVisible = false
+    private var previousCutoutMode: Int? = null
     fun readerMode(active: Boolean, volume: Boolean, lock: Boolean, status: Boolean) {
         if (active && !reading) priorOrientation = requestedOrientation
         volumePages = active && volume
@@ -92,6 +95,22 @@ class MainActivity : TauriActivity() {
         reading = active
         immersive = active
         statusVisible = active && status
+        if (Build.VERSION.SDK_INT >= 28) {
+            val attributes = window.attributes
+            if (active && !status) {
+                if (previousCutoutMode == null) previousCutoutMode = attributes.layoutInDisplayCutoutMode
+                attributes.layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30)
+                    LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                else LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                window.attributes = attributes
+            } else {
+                previousCutoutMode?.let {
+                    attributes.layoutInDisplayCutoutMode = it
+                    window.attributes = attributes
+                    previousCutoutMode = null
+                }
+            }
+        }
         requestedOrientation = if (active && lock) ActivityInfo.SCREEN_ORIENTATION_LOCKED else priorOrientation
         applyBars()
     }
@@ -134,9 +153,27 @@ class MainActivity : TauriActivity() {
         webView.settings.allowContentAccess=false
         webView.settings.userAgentString += " SonoraAndroid"
         val root=findViewById<android.view.View>(android.R.id.content)
-        ViewCompat.setOnApplyWindowInsetsListener(root){v,win->
-            val insets=win.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-            v.setPadding(insets.left,insets.top,insets.right,insets.bottom)
+        var lastCamera: Pair<Int, Boolean>? = null
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, win ->
+            val insets = win.getInsets(WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            // Paint reader paper behind the camera. Keep side and keyboard insets native.
+            val fullscreen = reading && !statusVisible
+            val top = if (fullscreen) win.displayCutout?.safeInsetTop ?: 0 else 0
+            v.setPadding(insets.left, if (fullscreen) 0 else insets.top, insets.right, insets.bottom)
+            val density = v.resources.displayMetrics.density
+            val blocked = top > 0 && win.displayCutout?.boundingRects?.any {
+                it.top < top && it.left < insets.left + v.width * 0.045f + 64 * density
+            } == true
+            val camera = Pair(top, blocked)
+            if (lastCamera != camera) {
+                lastCamera = camera
+                val height = top / density
+                val offset = if (blocked) height else 0f
+                webView.evaluateJavascript(
+                    "document.documentElement.style.setProperty('--camera-top','" + height + "px');" +
+                    "document.documentElement.style.setProperty('--clock-offset','" + offset + "px');", null)
+            }
             WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(root)

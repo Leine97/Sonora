@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.7](https://github.com/Leine97/Sonora/releases/tag/v0.6.7)
+
+- Extend the Android reader background behind the front camera while keeping text and controls clear.
+- Choose whether the reading clock sits beside or below the camera in Appearance → Controls.
+
 ## [0.6.6](https://github.com/Leine97/Sonora/releases/tag/v0.6.6)
 
 - Keep the reading footer the same color and size when switching progress indicators.

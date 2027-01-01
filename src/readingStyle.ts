@@ -92,6 +92,7 @@ export const defaults = {
   summary: false,
   fullscreen: true,
   status: 0,
+  clockBesideCamera: true,
 };
 export type Prefs = typeof defaults;
 export function palette(p: Prefs, now: Date, dark: boolean) {

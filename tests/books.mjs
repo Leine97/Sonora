@@ -587,7 +587,14 @@ try {
     await tabs.getByRole("button", { name }).click();
     await p.waitForTimeout(250);
     await shot("android-" + name);
-    if (name === "Controls") await p.getByLabel("Status bar").selectOption("1");
+    if (name === "Controls") {
+      await p.getByLabel("Status bar").selectOption("1");
+      const beside = p.getByRole("switch", { name: "Clock beside camera" });
+      assert.ok(await beside.isChecked());
+      await beside.uncheck();
+      assert.equal(await p.locator(".bookReader").getAttribute("data-clock-below"), "true");
+      await beside.check();
+    }
 
     assert(Math.abs((await tabs.boundingBox()).y - y) < 1);
     assert(
@@ -663,6 +670,14 @@ try {
   await phone.waitForTimeout(500);
   if (process.env.SONORA_PREVIEW)
     await phone.screenshot({path: join(process.env.SONORA_PREVIEW, "classic.png")});
+  await phone.evaluate(() => document.documentElement.style.setProperty("--camera-top", "36px"));
+  const top = async (selector) => (await phone.locator(selector).boundingBox()).y;
+  assert.equal(await top(".bookReader"), 0);
+  assert.ok(await top(".readerClock") < 36);
+  assert.ok(await top(".bookPage") >= 36);
+  await phone.evaluate(() => document.documentElement.style.setProperty("--clock-offset", "36px"));
+  assert.ok(await top(".readerClock") >= 36);
+  assert.ok(await top(".bookPage") > await top(".readerClock"));
   const phoneFooter = phone.locator(".bookFooter");
   const ink = await phoneFooter.evaluate((el) => getComputedStyle(el).color);
   await phoneFooter.tap();

@@ -352,6 +352,7 @@ export default function ReadingOptions({
                     ...defaults,
                     ...values,
                     status: values.status ?? p.status,
+                    clockBesideCamera: p.clockBesideCamera,
                     lock: p.lock,
                     volume: p.volume,
                     fullscreen: p.fullscreen,
@@ -516,6 +517,10 @@ export default function ReadingOptions({
                   t("Show", "Ein"),
                 ])
               : toggle("fullscreen", t("Fullscreen", "Vollbild"))}
+            {android && p.status === 1 && toggle(
+              "clockBesideCamera",
+              t("Clock beside camera", "Uhr neben Kamera"),
+            )}
             {toggle("rtl", t("Right to left", "Rechts nach links"))}
             {android && (
               <>
