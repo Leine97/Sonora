@@ -3,12 +3,12 @@
 <p align="center">An independent audiobook, podcast and ebook app for <a href="https://www.audiobookshelf.org/">Audiobookshelf</a> on Windows and Android.</p>
 <p align="center"><a href="https://github.com/Leine97/Sonora/releases/latest"><strong>Download Sonora</strong></a> · <a href="docs/listening.md">Listening guide</a> · <a href="https://github.com/Leine97/Sonora/issues/new/choose">Report a bug or suggest a feature</a></p>
 
-![Sonora on Windows with the sample library open and The Quiet Orbit playing](docs/images/windows.png)
+![Sonora on Windows with the sample library open and The Quiet Orbit playing](docs/images/0.7.0/windows.png)
 
 <p align="center">
-  <img src="docs/images/android-home.png" width="31%" alt="Continue listening on Android">
-  <img src="docs/images/android-player.png" width="31%" alt="Android player with chapter controls">
-  <img src="docs/images/android-reader.png" width="31%" alt="Reading The last train in Sonora on Android">
+  <img src="docs/images/0.7.0/android-home.png" width="31%" alt="Continue listening on Android">
+  <img src="docs/images/0.7.0/android-player.png" width="31%" alt="Android player with chapter controls">
+  <img src="docs/images/0.7.0/android-reader.png" width="31%" alt="Reading The last train in Sonora on Android">
 </p>
 
 ## Get started
