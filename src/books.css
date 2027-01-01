@@ -181,6 +181,62 @@
 }
 .bookSort select {
   margin-left: auto;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.bookLayout {
+  display: flex;
+  flex: none;
+  border-radius: 24px;
+  background: #282a2e;
+  color: #c4c6cc;
+  padding: 3px;
+}
+.bookLayout button {
+  width: 44px;
+  height: 38px;
+  border-radius: inherit;
+}
+.bookLayout button[aria-pressed="true"] {
+  background: var(--green);
+  color: #14210e;
+}
+.bookGrid.bookList {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.bookList .bookTile {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  grid-template-rows: 1fr auto 1fr;
+  gap: 3px 14px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.bookList .bookCover {
+  grid-row: 1 / 4;
+  font-size: 9px;
+}
+.bookList .bookTile b,
+.bookList .bookTile small {
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.bookList .bookTile b {
+  align-self: end;
+}
+.bookList .bookTile > span:last-child {
+  align-self: start;
+  margin: 0;
+}
+.bookList .bookTile:has(> span:last-child:empty) {
+  grid-template-rows: 1fr 1fr 0;
+}
+.bookList .bookTile:has(> span:last-child:empty) small {
+  align-self: start;
 }
 .resumeBook {
   width: 100%;

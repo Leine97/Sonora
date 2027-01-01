@@ -10,6 +10,8 @@ import {
   ChevronRight,
   CloudOff,
   LoaderCircle,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 import { get, keys } from "idb-keyval";
 import type { Connection as Session, Library } from "./library";
@@ -152,6 +154,10 @@ export default function BookLibrary({
     ),
     [, update] = useState(0);
   const cache = "shelf:" + scope(s) + ":combined";
+  const layoutKey = cache + ":layout";
+  const [listView, setListView] = useState(
+    () => localStorage.getItem(layoutKey) === "list",
+  );
   const [shelves, setShelves] = useState<Record<string, string[]>>(() => {
     const saved = localStorage.getItem(cache + ":groups");
     if (saved) return JSON.parse(saved);
@@ -283,7 +289,7 @@ export default function BookLibrary({
         <Cover i={i} s={s} offline={offline(i)} />
         <b>{i.Name}</b>
         <small>
-          {page === "Series" &&
+          {(page === "Series" || (listView && (query || page !== "Home"))) &&
             !!i.IndexNumber &&
             t("Vol. ", "Band ") + i.IndexNumber + " · "}
           {author(i) || format(i).toUpperCase()}
@@ -432,6 +438,25 @@ export default function BookLibrary({
   const bookGrid = (
     <>
       <div className="bookSort">
+        <div className="bookLayout" role="group" aria-label={t("View", "Ansicht")}>
+          {([["grid", LayoutGrid, t("Grid view", "Rasteransicht")],
+            ["list", List, t("List view", "Listenansicht")]] as const).map(
+            ([mode, Icon, label]) => (
+              <button
+                key={mode}
+                title={label}
+                aria-label={label}
+                aria-pressed={listView === (mode === "list")}
+                onClick={() => {
+                  setListView(mode === "list");
+                  localStorage.setItem(layoutKey, mode);
+                }}
+              >
+                <Icon />
+              </button>
+            ),
+          )}
+        </div>
         <select
           value={sort}
           aria-label={t("Sort books", "Bücher sortieren")}
@@ -455,7 +480,9 @@ export default function BookLibrary({
           <option value="author">{t("Author", "Autor")}</option>
         </select>
       </div>
-      <div className="bookGrid">{results.map(tile)}</div>
+      <div className={listView ? "bookGrid bookList" : "bookGrid"}>
+        {results.map(tile)}
+      </div>
       {!results.length && !loading && (
         <p>{t("No books here yet.", "Hier sind noch keine Bücher.")}</p>
       )}

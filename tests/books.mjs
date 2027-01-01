@@ -138,7 +138,9 @@ try {
                 ebookFormat: id,
                 duration: n ? 0 : 200,
                 metadata: {
-                  title: ["North", "Beyond", "Paper"][n],
+                  title: n && navigator.userAgent.includes("SonoraAndroid")
+                    ? "Beyond the Coast — The Lighthouse at the End of the Northern Passage"
+                    : ["North", "Beyond"][n],
                   authorName: "Anna Hill",
                   seriesName: "Coast #" + (n + 1),
                 },
@@ -497,8 +499,31 @@ try {
   await p.setViewportSize({ width: 390, height: 820 });
   await p.locator(".bookTile").first().waitFor();
   assert.equal(await picker.locator("[aria-pressed=true]").getAttribute("aria-label"), "Ebooks");
+  await p.locator("header input").fill("Coast");
+  await click('.bookLayout [aria-label="List view"]');
+  await p.locator(".bookList .bookTile").first().waitFor();
+  await p.locator(".bookSort select").selectOption("author");
+  for (const width of [320, 360, 390]) {
+    await p.setViewportSize({ width, height: 820 });
+    const title = p.locator(".bookList b:has-text('Northern Passage')");
+    await title.waitFor();
+    assert.ok(await title.evaluate((el) =>
+      el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight &&
+      el.getBoundingClientRect().right <= innerWidth && el.clientHeight > 30));
+    assert.ok(await p.locator(".bookSort").evaluate((el) => el.scrollWidth <= el.clientWidth));
+    if (width === 360 && process.env.SONORA_PREVIEW) {
+      await p.mouse.move(0, 0);
+      await p.waitForTimeout(300);
+      await shot("list");
+    }
+  }
+  await click('.bookLayout [aria-label="Grid view"]');
+  assert.equal(await p.locator(".bookList").count(), 0);
+  assert.equal(await p.locator(".bookSort select").inputValue(), "author");
+  await click('.bookLayout [aria-label="List view"]');
+  await click('header [aria-label="Clear search"]');
   await click(".dock button:has-text('Downloads')");
-  await p.locator(".bookGrid .bookTile:has-text('North')").waitFor();
+  await p.locator(".bookList .bookTile:has-text('North')").waitFor();
   assert.equal(await p.locator(".bookGrid .bookTile").count(), 1);
   await click(".bookTile:has-text('North')");
   await click(".bookActions .primary");

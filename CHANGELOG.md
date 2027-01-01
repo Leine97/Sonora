@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.6.3](https://github.com/Leine97/Sonora/releases/tag/v0.6.3)
+
+- Switch between grid and list views in ebook search and library results. Sonora remembers your choice.
+
 ## [0.6.2](https://github.com/Leine97/Sonora/releases/tag/v0.6.2)
 
 - Switch between audiobooks and ebooks beside Search on Android.
