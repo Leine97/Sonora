@@ -11,19 +11,6 @@
   <img src="docs/images/android-search.png" width="31%" alt="Search results and filter controls on Android">
 </p>
 
-## What you can do
-
-- Start a book at your desk and pick up where you left off on your phone.
-- Read EPUB, PDF and CBZ books offline, highlight passages and keep notes.
-- Customize fonts and page colors, and see your Audiobookshelf listening stats across devices.
-- Find books by title, author or narrator, or browse your series, collections and playlists.
-- Download a whole book for a trip or let Sonora keep the next five chapters ready.
-- Sync favorites across devices, queue your next listen and bookmark a passage.
-- Continue a series automatically, rewind after a break or fall asleep at the end of a chapter.
-- Pack your queue for a trip and see your listening stats.
-- Keep a mini player on top in Windows or listen from the Android lock screen.
-- Switch between English and German.
-
 If you run the server, you can also scan libraries, create backups and open the Audiobookshelf console from Settings.
 
 ## Get started
