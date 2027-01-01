@@ -4,9 +4,27 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  decoder:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y nasm gcc-mingw-w64-x86-64-posix
+          bash scripts/build-audio.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-decoder
+          path: src-tauri/target/audio/ffmpeg.exe
+          if-no-files-found: error
+          retention-days: 1
   build:
+    needs: decoder
     strategy:
       fail-fast: false
       matrix:
@@ -44,6 +62,16 @@ jobs:
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
           sdkmanager "platforms;android-36" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.2.12479018"
           rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+      - name: Prepare Windows decoder and fonts
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download $env:GITHUB_RUN_ID --name windows-decoder --dir src-tauri/target/audio
+          python -m pip install fonttools brotli
+          npm run build
+          if (!(Test-Path src-tauri/target/audio/ffmpeg.exe)) { throw "Windows decoder missing" }
       - name: Build release
         shell: pwsh
         run: |
@@ -54,6 +82,8 @@ jobs:
         shell: pwsh
         run: |
           $env:RUSTFLAGS = "--remap-path-prefix=$HOME=/build/home --remap-path-prefix=$PWD=/build/sonora"
+          cargo test --release --locked --manifest-path native/Cargo.toml
+          if ($LASTEXITCODE) { throw "Windows player tests failed" }
           cargo test --release --locked --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
           if ($LASTEXITCODE) { throw "Rust tests failed" }
           foreach ($test in 'layout','mobile','android-resume','favorites','updates','account-layout','books','listening') {

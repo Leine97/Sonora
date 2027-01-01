@@ -10,7 +10,8 @@ try {
     if ($Platform -eq 'android') {
         npx tauri android build --ci --apk --target aarch64 armv7 i686 x86_64
     } else {
-        npx tauri build
+        ./native/build.ps1 -OutputDirectory (Join-Path $PWD 'src-tauri/target/release')
+        npx tauri bundle --bundles nsis
     }
     if ($LASTEXITCODE) { throw "Sonora build failed ($LASTEXITCODE)" }
 } finally {

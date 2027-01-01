@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/Leine97/Sonora/releases/tag/v0.8.0)
+
+- The Windows player now uses a native interface. WebView2 starts only when you open an ebook.
+- Pause keeps your decoder ready to resume. A spinner shows when audio is loading.
+- Choose whether to download the next file, stay five chapters ahead, or save the whole book.
+- The native player uses a separate Windows profile. You may need to sign in again, reapply preferences and download offline titles again.
+
 ## [0.7.0](https://github.com/Leine97/Sonora/releases/tag/v0.7.0)
 
 - Sonora now plays audio through its own Windows audio session so you can control it separately in the volume mixer.

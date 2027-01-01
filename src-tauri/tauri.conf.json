@@ -1,6 +1,6 @@
 {
   "productName": "Sonora",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "identifier": "app.sonora.abs",
   "build": {
     "frontendDist": "../dist",
@@ -27,6 +27,11 @@
   },
   "bundle": {
     "active": true,
+    "windows": {
+      "nsis": {
+        "installerHooks": "installer-hooks.nsh"
+      }
+    },
     "copyright": "Copyright © 2027 Leine97",
     "license": "GPL-3.0-only",
     "targets": [

@@ -10,6 +10,8 @@ mod updates;
 #[cfg(windows)]
 mod vault;
 #[cfg(windows)]
+mod audio_engine;
+#[cfg(windows)]
 mod windows_audio;
 use axum::{
     Router,
@@ -30,147 +32,7 @@ use tokio::sync::Mutex;
 use uuid::Uuid;
 
 type Result<T> = std::result::Result<T, String>;
-#[derive(Clone, Serialize, Deserialize, Default)]
-struct Login {
-    #[serde(skip)]
-    folder: PathBuf,
-    #[serde(default)]
-    scope: String,
-    #[serde(default)]
-    username: String,
-    #[serde(default)]
-    download: bool,
-    server: String,
-    access: String,
-    refresh: String,
-    #[serde(skip)]
-    remember: bool,
-}
-struct Backend {
-    fixture: bool,
-    proposal: Mutex<Option<(String, PathBuf)>>,
-    transfer: Mutex<()>,
-    http: Client,
-    login: Mutex<Login>,
-    file: PathBuf,
-    media: String,
-    secret: String,
-}
-type Shared = Arc<Backend>;
-
-fn server_url(input: &str) -> Result<String> {
-    let url =
-        Url::parse(input.trim()).map_err(|_| "Enter the full server URL, including https://")?;
-    if !matches!(url.scheme(), "http" | "https")
-        || !url.has_host()
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.query().is_some()
-        || url.fragment().is_some()
-    {
-        return Err(
-            "Use an HTTP or HTTPS server address without credentials or query parameters.".into(),
-        );
-    }
-    Ok(url.as_str().trim_end_matches('/').to_owned())
-}
-fn error(e: reqwest::Error) -> String {
-    e.without_url().to_string()
-}
-async fn decode(r: reqwest::Response) -> Result<Value> {
-    let status = r.status();
-    if status == 401 {
-        return Err("Sign in again or check your credentials.".into());
-    }
-    if !status.is_success() {
-        return Err(format!("Audiobookshelf returned {status}"));
-    }
-    let bytes = r.bytes().await.map_err(error)?;
-    if bytes.is_empty() || bytes == "OK" {
-        return Ok(Value::Null);
-    }
-    serde_json::from_slice(&bytes).map_err(|_| {
-        "Expected Audiobookshelf data. Check your server address and reverse proxy.".into()
-    })
-}
-impl Backend {
-    async fn authenticate(&self, login: &mut Login, password: Option<Value>) -> Result<()> {
-        let request = if let Some(body) = password {
-            self.http
-                .post(format!("{}/login", login.server))
-                .header("x-return-tokens", "true")
-                .json(&body)
-        } else {
-            self.http
-                .post(format!("{}/auth/refresh", login.server))
-                .header("x-refresh-token", &login.refresh)
-        };
-        let data = decode(
-            request
-                .timeout(Duration::from_secs(22))
-                .send()
-                .await
-                .map_err(error)?,
-        )
-        .await?;
-        let user = &data["user"];
-        login.access = user["accessToken"]
-            .as_str()
-            .or_else(|| user["token"].as_str())
-            .ok_or("Server did not return an access token.")?
-            .into();
-        login.refresh = user["refreshToken"].as_str().unwrap_or_default().into();
-        if login.remember {
-            vault::save(&self.file, login)?
-        }
-        Ok(())
-    }
-    async fn request(
-        &self,
-        method: Method,
-        path: &str,
-        body: &Value,
-        range: Option<&str>,
-        media: bool,
-    ) -> Result<reqwest::Response> {
-        let mut credentials = self.login.lock().await.clone();
-        if credentials.access.is_empty() {
-            return Err("Please sign in.".into());
-        }
-        for attempt in 0..2 {
-            let mut req = self
-                .http
-                .request(method.clone(), format!("{}{path}", credentials.server))
-                .bearer_auth(&credentials.access);
-            if let Some(value) = range {
-                req = req.header("range", value)
-            }
-            if !body.is_null() {
-                req = req.json(body)
-            }
-            if !media {
-                req = req.timeout(Duration::from_secs(60))
-            }
-            let response = req.send().await.map_err(error)?;
-            if response.status() != 401 || attempt == 1 || credentials.refresh.is_empty() {
-                return Ok(response);
-            }
-            // Only one request may rotate a refresh token at a time.
-            let mut current = self.login.lock().await;
-            if current.server != credentials.server || current.scope != credentials.scope {
-                return Err("Account changed".into());
-            }
-            if current.access == credentials.access {
-                self.authenticate(&mut current, None).await?
-            }
-            credentials = current.clone();
-        }
-        unreachable!()
-    }
-    async fn api(&self, method: Method, path: &str, body: &Value) -> Result<Value> {
-        decode(self.request(method, path, body, None, false).await?).await
-    }
-}
+include!("connection.rs");
 #[tauri::command]
 async fn connect(
     state: tauri::State<'_, Shared>,
@@ -184,7 +46,7 @@ async fn connect(
         if !state.file.exists() {
             return Ok(Value::Null);
         }
-        vault::load(&state.file)?
+        state.remembered()?
     } else {
         let mut login = Login {
             server: server_url(&server)?,
@@ -251,7 +113,7 @@ async fn connect(
 }
 #[tauri::command]
 async fn offline(state: tauri::State<'_, Shared>) -> Result<Value> {
-    let mut login = vault::load(&state.file)?;
+    let mut login = state.remembered()?;
     if login.scope.is_empty() {
         return Err("Sign in online before using downloads.".into());
     }
@@ -512,19 +374,7 @@ async fn catalog(state: tauri::State<'_, Shared>, id: String, page: u32) -> Resu
     result["results"] = data["results"].take();
     Ok(result)
 }
-fn safe_id(s: &str) -> bool {
-    !s.is_empty()
-        && s.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
-}
-fn allowed(path: &str) -> bool {
-    match path.split('/').collect::<Vec<_>>().as_slice() {
-        ["", "api", "items", id, "cover" | "ebook"] => safe_id(id),
-        ["", "api", "items", id, "file", ino] => safe_id(id) && safe_id(ino),
-        ["", "hls", id, file] => safe_id(id) && file.split('.').all(safe_id),
-        _ => false,
-    }
-}
+include!("media_paths.rs");
 // WebView media elements need byte ranges. Keep ABS tokens out of URLs and the renderer.
 async fn stream(State(state): State<Shared>, uri: Uri, headers: HeaderMap) -> Response {
     let Some(path) = uri.path().strip_prefix(&state.secret) else {
@@ -603,31 +453,7 @@ async fn stream(State(state): State<Shared>, uri: Uri, headers: HeaderMap) -> Re
     }
     builder.body(Body::from_stream(r.bytes_stream())).unwrap()
 }
-#[tauri::command]
-fn reader_lookup(kind: String, text: String, german: bool) -> Result<()> {
-    let lang = if german { "de" } else { "en" };
-    let mut url = match kind.as_str() {
-        "wiki" => Url::parse(&format!("https://{lang}.wikipedia.org/wiki/Special:Search")),
-        "define" => Url::parse(&format!(
-            "https://{lang}.wiktionary.org/wiki/Special:Search"
-        )),
-        "translate" => Url::parse("https://translate.google.com/"),
-        _ => return Err("Unknown lookup".into()),
-    }
-    .map_err(|e| e.to_string())?;
-    if text.len() > 4000 {
-        return Err("Selection too long".into());
-    }
-    if kind == "translate" {
-        url.query_pairs_mut()
-            .append_pair("sl", "auto")
-            .append_pair("tl", lang)
-            .append_pair("text", &text);
-    } else {
-        url.query_pairs_mut().append_pair("search", &text);
-    }
-    browse(url.as_str())
-}
+include!("reader_lookup.rs");
 #[tauri::command]
 fn open_project(source: bool) -> Result<()> {
     let url = if source {
@@ -640,16 +466,7 @@ fn open_project(source: bool) -> Result<()> {
     };
     browse(url)
 }
-fn browse(url: &str) -> Result<()> {
-    #[cfg(target_os = "android")]
-    return phone::call("browse", json!({"url":url})).map(|_| ());
-    #[cfg(windows)]
-    std::process::Command::new("explorer.exe")
-        .arg(url)
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
-}
+include!("browse.rs");
 #[tauri::command]
 async fn download_conditions() -> Result<Value> {
     #[cfg(target_os = "android")]
@@ -719,51 +536,7 @@ async fn reader_screen(
 }
 
 #[cfg(windows)]
-fn reader_power(awake: bool) -> u32 {
-    use windows_sys::Win32::System::Power::{
-        ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED, SetThreadExecutionState,
-    };
-    let flags = if awake {
-        ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED
-    } else {
-        ES_CONTINUOUS
-    };
-    unsafe { SetThreadExecutionState(flags) }
-}
-
-#[cfg(windows)]
-#[tauri::command]
-fn reader_screen(
-    window: tauri::WebviewWindow,
-    awake: bool,
-    full: bool,
-    reader: Option<bool>,
-) -> Result<()> {
-    static PRIOR: std::sync::Mutex<Option<bool>> = std::sync::Mutex::new(None);
-    {
-        let mut prior = PRIOR.lock().map_err(|e| e.to_string())?;
-        let current = window.is_fullscreen().map_err(|e| e.to_string())?;
-        let target = if reader.unwrap_or(false) {
-            prior.get_or_insert(current);
-            full
-        } else {
-            prior.take().unwrap_or(current)
-        };
-        if target != current {
-            window.set_fullscreen(target).map_err(|e| e.to_string())?;
-        }
-    }
-    // Execution state belongs to a thread. Set and clear it on the same
-    // long-lived UI thread, never on an arbitrary async runtime worker.
-    window
-        .run_on_main_thread(move || {
-            if reader_power(awake) == 0 {
-                eprintln!("Windows could not update the reader power request");
-            }
-        })
-        .map_err(|e| e.to_string())
-}
-
+mod reader_screen;
 fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool {
     tauri::generate_handler![
         open_project,
@@ -783,6 +556,9 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool {
         api,
         catalog,
         reader_speech,
+        #[cfg(windows)]
+        reader_screen::reader_screen,
+        #[cfg(target_os = "android")]
         reader_screen,
         item_details,
         admin::manage,
@@ -817,24 +593,12 @@ pub fn run_with_dir(test_dir: Option<PathBuf>) {
             let socket = std::net::TcpListener::bind("127.0.0.1:0")?;
             socket.set_nonblocking(true)?;
             let secret = format!("/{}", Uuid::new_v4());
-            let state = Arc::new(Backend {
+            let state = Arc::new(Backend::new(
+                dir,
                 fixture,
-                proposal: Mutex::default(),
-                transfer: Mutex::new(()),
-                http: Client::builder()
-                    .user_agent(format!(
-                        "Sonora/{} {}",
-                        env!("CARGO_PKG_VERSION"),
-                        std::env::consts::OS
-                    ))
-                    .redirect(reqwest::redirect::Policy::none())
-                    .connect_timeout(Duration::from_secs(12))
-                    .build()?,
-                file: dir.join("session.bin"),
-                login: Mutex::default(),
-                media: format!("http://{}{secret}", socket.local_addr()?),
+                format!("http://{}{secret}", socket.local_addr()?),
                 secret,
-            });
+            )?);
             app.manage(state.clone());
             #[cfg(windows)]
             if let Some(window) = app.get_webview_window("main") {

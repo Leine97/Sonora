@@ -54,6 +54,9 @@ function listen<T>(node: EventTarget, event: string, fn: (data: T) => void) {
   node.addEventListener(event, (e) => fn((e as CustomEvent<T>).detail));
 }
 export default function Reader({
+  localFile,
+  onLocalPosition,
+  onLocalMarks,
   fullFile,
   s,
   book,
@@ -62,6 +65,9 @@ export default function Reader({
   next,
   read,
 }: {
+  localFile?: Blob;
+  onLocalMarks?: (marks: Mark[]) => void;
+  onLocalPosition?: (location: string, fraction: number, at: number) => void;
   next?: Book;
   fullFile: boolean;
   read: (i: Book) => void;
@@ -395,6 +401,7 @@ export default function Reader({
     if (!remove) next.push(mark);
     state.current.marks = next;
     setMarks(next);
+    onLocalMarks?.(next);
     localStorage.setItem(key(s, book.Id), JSON.stringify(state.current));
     if (mark.color) {
       if (remove) void view.current?.deleteAnnotation(mark);
@@ -422,8 +429,11 @@ export default function Reader({
       timer = 0,
       last = Date.now(),
       touch = 0;
-    const store = () =>
+    const store = () => {
       localStorage.setItem(key(s, book.Id), JSON.stringify(state.current));
+      const { cfi, fraction, at } = state.current;
+      if (cfi && state.current.dirty) onLocalPosition?.(cfi, fraction, at);
+    };
     const push = () =>
       sync(s, book.Id)
         .then(() => {
@@ -733,7 +743,8 @@ export default function Reader({
       }
     });
     async function start() {
-      const cached = await saved(s, book, fullFile).catch(() => undefined);
+      const cached =
+        localFile ?? (await saved(s, book, fullFile).catch(() => undefined));
       if (signal.aborted) return;
       const ext = format(book);
       if (["cbr", "cb7", "cbt", "7z", "rar"].includes(ext))

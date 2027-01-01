@@ -1,6 +1,9 @@
 node_modules/
 dist/
 src-tauri/target/
+native/target/
+native/dist-reader/
+native/assets/
 src-tauri/gen/*
 !src-tauri/gen/android/
 *.jks

@@ -22,11 +22,13 @@ Choose a file from the [latest release](https://github.com/Leine97/Sonora/releas
 
 Sign in with your Audiobookshelf server address and local account, or choose **Explore the sample library** to try Sonora without a server.
 
-Sonora checks GitHub for updates at startup. You can dismiss an update or turn off checks in **Settings → Updates**. Windows requires [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) and may warn you about the unsigned installer and portable app.
+Upgrading from Windows 0.7.0 or earlier? The new native app keeps its own profile. You may need to sign in again, set your preferences and download offline books again. Synced listening progress stays on your Audiobookshelf server.
+
+Sonora checks GitHub for updates at startup. You can dismiss an update or turn off checks in **Settings → Updates**. On Windows, only the ebook reader requires [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). Windows may warn you about the unsigned installer and portable app.
 
 ## Development
 
-Sonora uses Rust, Tauri and React. See the [Windows build guide](docs/development.md), [Android build guide](docs/android.md) and [security policy](SECURITY.md).
+The Windows player uses Rust and Slint. Android and the ebook reader use Tauri and React. See the [Windows build guide](docs/development.md), [Android build guide](docs/android.md) and [security policy](SECURITY.md).
 
 ## License
 

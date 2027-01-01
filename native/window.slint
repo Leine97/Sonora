@@ -1,0 +1,1092 @@
+import "assets/Inter400.ttf";
+import "assets/Inter600.ttf";
+import "assets/Inter700.ttf";
+
+export struct Book {
+    theme:int,cover-title:string,cover-author:string,pinned:bool,busy:bool,ebook:bool,language:string, byline:string, id:int, title:string, author:string, art:image, layers:[image],
+    remaining:string, progress:float, favorite:bool, chapter:string, year:string
+}
+export struct Row { tools:string, title:string, hint:string, value:int, more:string }
+export global App {
+    in-out property<string> section;
+    in-out property<bool> print-series;
+    in-out property<bool> available;
+    out property<[image]> themes:[@image-url("assets/art0.png"),@image-url("assets/art1.png"),@image-url("assets/art2.png"),@image-url("assets/art3.png"),@image-url("assets/art4.png"),@image-url("assets/art5.png"),@image-url("assets/art6.png"),@image-url("assets/art7.png"),@image-url("assets/art8.png")];
+    in-out property<string> tip;
+    in-out property<length> tip-x;
+    in-out property<length> tip-y;
+    in-out property<[string]> outputs:["Windows default"];
+    in-out property<bool> no-device;
+    in-out property<bool> has-episode;
+    in-out property<bool> busy-player;
+    in-out property<bool> can-advance;
+    in-out property<string> sleep-label;
+    in-out property<string> note;
+    in-out property<string> edition;
+    in-out property<string> collection;
+    in-out property<[Row]> shelves;
+    in-out property<Book> selected;
+    in-out property<bool> saved-book;
+    in-out property<bool> read-book;
+    in-out property<bool> series;
+    in-out property<bool> console;
+    in-out property<bool> has-podcasts;
+    in-out property<[string]> admin-counts;
+    in-out property<[string]> libraries;
+    in-out property<[string]> totals;
+    in-out property<[Row]> metrics;
+    in-out property<[Row]> calendar;
+    in-out property<int> start-day;
+    in-out property<int> active-days;
+    in-out property<[Row]> year-fields;
+    in-out property<[Row]> sessions;
+    in-out property<[string]> week-days;
+    in-out property<string> role;
+    in-out property<int> transfers;
+    in-out property<bool> paused;
+    in-out property<int> hours:5;
+    in-out property<[Row]> trip;
+    in-out property<bool> trip-short;
+    in-out property<int> series-next;
+    in-out property<string> missing;
+    in-out property<string> series-done;
+    in-out property<string> series-time;
+    in-out property<[float]> series-parts;
+    in-out property<string> up-next;
+    in-out property<string> annual;
+    in-out property<string> year;
+    in-out property<string> document;
+    in-out property<float> rate;
+    in-out property<string> storage;
+    in-out property<[Book]> alphabetical;
+    in-out property<[Book]> next-volumes;
+    in-out property<[Book]> completed-books;
+    in-out property<[Row]> prefs;
+    in-out property<bool> reading;
+    in-out property<bool> grouped;
+    in-out property<bool> list-mode;
+    in-out property<bool> admin;
+    in-out property<bool> can-download;
+    in-out property<bool> preload;
+    in-out property<int> auto-download;
+    in-out property<int> count;
+    in-out property<int> sort;
+    in-out property<int> filter;
+    in-out property<string> mark-search;
+    in-out property<string> description;
+    in-out property<bool> live;
+    in-out property<length> menu-left;
+    in-out property<length> menu-top;
+    in-out property<bool> login;
+    in-out property<bool> undo;
+    in-out property<string> timer-input;
+    in-out property<[int]> options;
+    in-out property<[string]> ends;
+    in-out property<bool> remember:true;
+    in-out property<string> server;
+    in-out property<string> username;
+    in-out property<string> password;
+    in-out property<string> account;
+    in-out property<string> initial:"?";
+    in-out property<[string]> day-labels;
+    in-out property<bool> german;
+    in-out property<int> backward:15;
+    in-out property<int> forward:30;
+    pure callback translate(string)->string;
+    public pure function tr(value:string)->string {return german ? translate(value) : value;}
+    in-out property<string> status;
+    in-out property<string> summary;
+    in-out property<bool> more;
+
+    in-out property<[float]> activity;
+    in-out property<string> period;
+    in-out property<[Book]> books;
+    in-out property<[Book]> recent;
+    in-out property<[Book]> added;
+    in-out property<[Row]> rows;
+    in-out property<[Row]> overlay;
+    in-out property<Book> current;
+    in-out property<Book> hero;
+    in-out property<bool> playing;
+    in-out property<string> view:"Home";
+    in-out property<string> query;
+    in-out property<string> panel;
+    in-out property<string> subtitle;
+    in-out property<string> message;
+    in-out property<string> elapsed;
+    in-out property<string> end;
+    in-out property<string> finish;
+    in-out property<string> speed:"1×";
+    in-out property<string> timer;
+    in-out property<float> volume:0.85;
+    in-out property<float> progress;
+    in-out property<bool> chapter-bar;
+    in-out property<bool> mini;
+    in-out property<bool> artwork;
+    in-out property<int> queue;
+    callback act(string,int);
+    callback slide(string,float);
+    out property<color> green:#c1fa72;
+    out property<color> grey:#a0a4ad;
+    out property<[image]> covers: [@image-url("assets/0.png"),@image-url("assets/1.png"),@image-url("assets/2.png"),@image-url("assets/3.png"),@image-url("assets/4.png"),@image-url("assets/5.png"),@image-url("assets/6.png"),@image-url("assets/7.png"),@image-url("assets/8.png"),@image-url("assets/9.png")];
+}
+component Field inherits Rectangle{
+    in-out property<string> value;
+    in property<string> label;
+    in property<bool> secret;
+    width:350px;height:70px;
+    Text{color:#c4c6cd;text:App.tr(root.label);x:0;y:0;font-size:13px;}
+    Rectangle{y:24px;width:100%;height:45px;background:#232428;border-radius:9px;border-width:1px;border-color:input.has-focus?App.green:#ffffff20;
+        if root.label=="Server URL" && root.value=="": Text{x:12px;text:"https://books.example.com";color:#81848b;}
+        input:=TextInput{x:12px;width:parent.width - 24px;height:100%;single-line:true;color:white;vertical-alignment:center;text<=>root.value;input-type:root.secret?InputType.password:InputType.text;accepted=>{if(root.secret){App.act("Login",0);}}}
+    }
+}
+component Txt inherits Text {
+    color:#f5f6f7; font-size:13px; vertical-alignment:center;
+    overflow:elide;
+}
+component Tap inherits TouchArea { mouse-cursor:pointer; }
+component LoadingArc inherits Path {
+    private property<angle> phase: mod(animation-tick(), 850ms) / 850ms * 360deg;
+    viewbox-width:24; viewbox-height:24;
+    stroke:#111; stroke-width:2.4px;
+    MoveTo { x:12 + 9 * cos(root.phase); y:12 + 9 * sin(root.phase); }
+    ArcTo {
+        radius-x:9; radius-y:9; large-arc:true; sweep:true;
+        x:12 + 9 * sin(root.phase); y:12 - 9 * cos(root.phase);
+    }
+}
+component Icon inherits Rectangle {
+    in property<bool> spinning;
+    in property<image> glyph;
+    in property<color> ink:#c4c6cd;
+    in property<length> size:19px;
+    in property<bool> circle;
+    in property<color> fill:transparent;
+    callback run;
+    width:circle?39px:35px;height:self.width;border-radius:self.height/2;
+    in property<bool> disabled;
+    in property<string> hint;
+    out property<color> tone:hit.has-hover && root.ink!=#111 ? App.green : root.ink;
+    animate tone{duration:160ms;easing:ease;}
+    opacity:disabled?0.42:1;
+    property<float> zoom:hit.pressed?0.97:hit.has-hover && root.fill==white?1.05:1;
+    animate zoom{duration:160ms;easing:ease;}
+    Rectangle{width:root.width*root.zoom;height:root.height*root.zoom;border-radius:self.height/2;
+        border-width:root.circle?1px:0px;border-color:#ffffff32;
+        background:hit.has-hover ? (root.fill==white?App.green:#ffffff09) : root.fill;
+        animate background{duration:160ms;easing:ease;}
+        if root.spinning: LoadingArc {width:root.size*root.zoom;height:self.width;}
+        if !root.spinning: Image {width:root.size*root.zoom;height:self.width;source:root.glyph;colorize:root.tone;}
+    }
+    hit:=Tap{enabled:!root.disabled;clicked=>{App.tip="";root.run();}changed has-hover=>{App.tip="";}}
+    Timer{running:hit.has-hover && root.hint!="" && App.tip=="";interval:500ms;triggered=>{App.tip=App.tr(root.hint);App.tip-x=root.absolute-position.x + root.width/2;App.tip-y=root.absolute-position.y;}}
+}
+component Pill inherits Rectangle {
+    in property<bool> spinning;
+    in property<string> title;
+    in property<image> glyph;
+    in property<bool> colored;
+    in property<bool> with-icon;
+    callback run;
+    width:label.preferred-width + (with-icon?64px:40px);height:40px;
+    property<float> zoom:t.pressed?0.97:t.has-hover&&colored?1.025:1;
+    animate zoom{duration:160ms;easing:ease;}
+    Rectangle{width:root.width*root.zoom;height:root.height*root.zoom;border-radius:self.height/2;
+        background:root.colored?(t.has-hover?#d3fc9d:App.green):(t.has-hover?#35373a:#ffffff0e);
+        animate background{duration:160ms;easing:ease;}
+    }
+    in property<length> inset:20px;
+    if spinning: LoadingArc{x:root.inset;width:17px;height:17px;}
+    if with-icon && !spinning: Image{x:root.inset;width:17px;height:17px;source:root.glyph;colorize:root.colored?#101113:white;}
+    label:=Txt{x:root.with-icon?root.inset + 26px:0px;horizontal-alignment:root.with-icon?left:center;width:parent.width - self.x - (root.with-icon?10px:4px);text:App.tr(root.title);color:root.colored?#101113:root.title=="Server management"||t.has-hover?App.green:white;animate color{duration:160ms;easing:ease;}font-weight:650;font-size:(root.height<40px?12px:13px)*root.zoom;}
+    t:=Tap{clicked=>{root.run();}}
+}
+component Nav inherits Rectangle {
+    in property<string> label;
+    in property<image> glyph;
+    in property<bool> active:(App.live?App.section:App.view)==label && App.query=="";
+    x:14px;width:180px;height:39px;border-radius:9px;
+    background:active?#c1fa7214:t.has-hover?#ffffff09:transparent;
+    Image{x:14px;width:19px;height:19px;source:root.glyph;colorize:root.active||t.has-hover?App.green:#c4c6cd;animate colorize{duration:160ms;easing:ease;}}
+    Txt{x:47px;text:App.tr(root.label);width:parent.width - 52px;color:root.active||t.has-hover?App.green:#b1b5bc;animate color{duration:160ms;easing:ease;}font-size:13.5px;font-weight:520;}
+    t:=Tap{clicked=>{App.act(root.label,-1);}}
+}
+component Sidebar inherits Rectangle {
+    background:#0b0c0e;
+    Image{x:24px;y:24px;width:34px;height:34px;source:@image-url("../public/sonora.svg");}
+    Txt{x:68px;y:24px;height:34px;text:"Sonora";font-size:24px;font-weight:700;letter-spacing:-0.8px;}
+    Rectangle{x:14px;y:82px;width:parent.width - 28px;height:42px;border-radius:12px;background:#191a1d;
+        for title[i] in ["Audiobooks","Books"]: Rectangle{
+            property<bool> checked:App.reading==(i==1);
+            x:i==0?4px:parent.width * 0.54;y:4px;width:i==0?parent.width*0.54 - 7px:parent.width*0.46 - 4px;height:34px;
+            border-radius:9px;background:checked?App.green:button.has-hover?#ffffff10:transparent;
+            Txt{text:App.tr(title);color:parent.checked?#111214:white;horizontal-alignment:center;font-size:13px;font-weight:600;}
+            button:=Tap{clicked=>{App.act("Mode",i);}}
+        }
+    }
+    property<bool> podcasts:App.has-podcasts&&!App.reading;
+    property<length> pitch:min(self.height<=726px?34px:39px,(self.height - 196px)/(podcasts?16:15));
+    if podcasts: Nav{width:root.width - 28px;y:140px + 3*root.pitch;label:"Podcasts";glyph:@image-url("assets/Podcast.svg");height:root.pitch;}
+    for item[i] in [
+       {title:"Home",icon:@image-url("assets/House.svg")},
+       {title:App.reading?"All books":"All audiobooks",icon:App.reading?@image-url("assets/BookOpen.svg"):@image-url("assets/LibraryBig.svg")},
+       {title:"Series",icon:@image-url("assets/Layers3.svg")},
+       {title:"Collections",icon:@image-url("assets/GalleryVerticalEnd.svg")},
+       {title:App.reading?"Authors":"Playlists",icon:App.reading?@image-url("assets/Users.svg"):@image-url("assets/ListMusic.svg")},
+       {title:App.reading?"Genres":"Authors",icon:App.reading?@image-url("assets/Tags.svg"):@image-url("assets/Users.svg")},
+       {title:App.reading?"Comics":"Narrators",icon:App.reading?@image-url("assets/PanelsTopLeft.svg"):@image-url("assets/Mic.svg")},
+       {title:"Genres",icon:@image-url("assets/Tags.svg")},
+       {title:"Favorites",icon:@image-url("assets/Heart.svg")},
+       {title:"History",icon:@image-url("assets/History.svg")},
+       {title:"Statistics",icon:@image-url("assets/ChartColumn.svg")},
+       {title:App.reading?"Notebook":"Bookmarks",icon:App.reading?@image-url("assets/NotebookPen.svg"):@image-url("assets/Bookmark.svg")},
+       {title:"Downloads",icon:@image-url("assets/ArrowDownToLine.svg")}
+    ]: Nav{visible:!App.reading||i!=7;width:root.width - 28px;y:140px + (i + (i>=2?(root.podcasts?2:1):0) + (i>=8&&!App.reading?1:0))*root.pitch;label:item.title;glyph:item.icon;height:root.pitch;}
+    for title[i] in ["EXPLORE","YOUR SHELF"]: Txt{x:28px;y:140px + (i==0?2:App.reading?8:root.podcasts?10:9)*root.pitch;height:root.pitch;vertical-alignment:center;text:App.tr(title);font-weight:600;letter-spacing:1.55px;font-size:10px;color:App.grey;}
+    Rectangle{x:14px;y:parent.height - 52px;width:parent.width - 28px;height:48px;border-radius:9px;background:App.view=="Settings"?#c1fa7214:profile.has-hover?#ffffff0c:transparent;
+        Rectangle{x:14px;width:30px;height:30px;border-radius:15px;background:#37443e;Txt{text:App.live?App.initial:"P";horizontal-alignment:center;font-weight:700;}}
+        Txt{x:58px;width:parent.width - 98px;text:App.live?App.account:"Preview";color:App.view=="Settings"?App.green:white;}
+        Image{x:parent.width - 33px;width:19px;height:19px;source:@image-url("assets/Settings2.svg");colorize:App.grey;}
+        profile:=Tap{clicked=>{App.act("Settings",0);}}
+    }
+}
+component Cover inherits Rectangle {
+    in property<Book> book;
+    in property<bool> badge:true;
+    height:self.width;
+    background:#272c32;border-radius:9px;clip:App.live;
+    if root.book.art.width==0 && root.book.cover-title!="": Rectangle{
+        property<color> ink:root.book.theme==4?#58251b:root.book.theme==7?#321717:#fff7df;
+        Image{source:App.themes[root.book.theme];width:100%;height:100%;}
+        Text{y:parent.width*0.08;width:88%;horizontal-alignment:center;text:root.book.cover-author;font-size:parent.width*0.04;letter-spacing:self.font-size*0.23;overflow:elide;color:parent.ink;}
+        Text{y:parent.width*0.17;width:92%;height:parent.width*0.52;horizontal-alignment:center;vertical-alignment:top;text:root.book.cover-title;font-family:"Georgia";font-size:parent.width*0.13;letter-spacing:self.font-size * -0.06;wrap:word-wrap;overflow:elide;font-weight:600;color:parent.ink;}
+    }
+    Image {source:root.book.art;width:100%;height:100%;image-fit:cover;}
+    if badge && (!App.live || root.book.language!=""): Rectangle{x:8px;y:parent.height - 27px;width:29px;height:19px;border-radius:5px;background:#0d0e12da;border-color:#ffffff38;border-width:1px;
+        Txt{text:App.live?root.book.language:root.book.ebook?"EPUB":"EN";horizontal-alignment:center;font-size:10px;font-weight:700;}}
+}
+component Meter inherits Rectangle {
+    in property<float> fraction;
+    height:4px;background:#ffffff25;border-radius:2px;
+    Rectangle{x:0;width:parent.width * clamp(root.fraction,0,1);height:100%;background:App.green;border-radius:2px;}
+}
+component Hero inherits Rectangle {
+    in property<Book> book;
+    property<bool> playing:App.playing && App.current.id==book.id;
+    property<length> edge:clamp(self.width * 0.038,22px,48px);
+    property<length> side:clamp(self.width * 0.22,155px,265px);
+    property<length> left:edge + side + self.width * 0.04;
+    height:edge * 2 + max(copy.height,side);clip:true;
+    background:@linear-gradient(115deg,#456b5c,#254237 45%,#1a2425);border-radius:20px;
+    border-width:1px;border-color:#ffffff08;
+    Image{width:100%;height:100%;source:@image-url("assets/Hero.svg");image-fit:fill;}
+    Cover{x:root.edge;width:root.side;book:root.book;drop-shadow-offset-y:14px;drop-shadow-blur:32px;drop-shadow-color:#0004;
+        Tap{clicked=>{App.act("Details",root.book.id);}}}
+    copy:=Rectangle{x:root.left;width:parent.width - self.x - root.edge;height:163px + title.height;
+        Image{x:0;y:0;width:19px;height:19px;source:@image-url("assets/AudioLines.svg");colorize:App.green;}
+        Txt{x:27px;y:0;height:19px;text:App.tr(root.book.ebook?"CONTINUE READING":App.view=="Details"?"AUDIOBOOK":root.book.progress>0?"CONTINUE LISTENING":"RECENTLY ADDED");color:App.green;font-size:10px;font-weight:700;letter-spacing:1.5px;}
+        title:=Text{x:0;y:29px;width:100%;height:min(self.preferred-height,2.4*self.font-size);wrap:word-wrap;overflow:elide;color:#f5f6f7;text:root.book.title;font-size:clamp(root.width*0.04,27px,60px);font-weight:700;letter-spacing:self.font-size * -0.027;
+            Tap{clicked=>{App.act("Details",root.book.id);}}}
+        Txt{x:0;y:title.height + 35px;width:100%;height:21px;text:App.live?root.book.byline:root.book.ebook?"Sonora · EPUB":root.book.author+"  ·  "+root.book.year+"  /  Read by CMU SLT · Synthetic narration";color:#d2ddd9;}
+        Rectangle{x:0;y:title.height + 76px;height:27px;width:min(475px,parent.width * 0.87);
+            Txt{x:0;y:0;height:18px;text:App.live?root.book.year:root.book.chapter;font-size:12px;}
+            Txt{x:0;y:0;width:100%;height:18px;horizontal-alignment:right;text:root.book.remaining+App.finish;font-size:12px;}
+            Meter{x:0;y:23px;width:100%;fraction:root.book.progress;}
+        }
+        main-action:=Pill{spinning:!root.book.ebook && App.busy-player && App.current.id==root.book.id;x:0;y:parent.height - 40px;colored:true;with-icon:true;glyph:root.book.ebook?@image-url("assets/BookOpen.svg"):root.playing?@image-url("assets/Pause.svg"):@image-url("assets/Play.svg");title:root.book.ebook?"Read":self.spinning?"Cancel":root.playing?"Pause":root.book.progress>0?"Resume":"Play";run=>{App.act("Play",root.book.id);}}
+        if !book.ebook: Icon{x:main-action.width + 10px;y:parent.height - 39px;circle:true;glyph:@image-url("assets/ListPlus.svg");run=>{App.act("Add",root.book.id);}}
+        if !book.ebook: Icon{x:main-action.width + 59px;y:parent.height - 39px;circle:true;glyph:@image-url("assets/Heart.svg");ink:root.book.favorite?App.green:white;run=>{App.act("Favorite",root.book.id);}}
+        if App.live && App.view=="Details" && !book.ebook: Icon{x:main-action.width + 108px;y:parent.height - 39px;circle:true;glyph:@image-url("assets/Check.svg");ink:root.book.progress>=1?App.green:white;run=>{App.act("Mark finished",root.book.id);}}
+        if !App.live && book.id==9: Pill{x:main-action.width + 10px;y:parent.height - 40px;title:"Open local book";run=>{App.act("Local",0);}}
+    }
+}
+component Card inherits Rectangle{
+    in property<Book> book;
+    height:self.width + 79px;
+    if App.grouped: Rectangle{x:0;y:0;width:100%;height:self.width;background:#202227;border-radius:12px;
+        if root.book.layers.length>1: Image{source:root.book.layers[root.book.layers.length - 1];width:100%;height:100%;}
+        if root.book.layers.length>2: Image{source:root.book.layers[1];width:100%;height:100%;}
+        Rectangle{width:parent.width*0.72;height:self.width;y:(parent.height - self.height)/2 + self.height*0.04;
+            background:#202227;border-radius:9px;drop-shadow-offset-y:3px;drop-shadow-blur:14px;drop-shadow-color:#0008;
+            Cover{width:100%;book:root.book;badge:false;}
+        }
+    }
+    if !App.grouped: Cover{x:0;y:0;width:100%;book:root.book;}
+    Txt{x:0;y:parent.width + 10px;height:20px;width:100%;text:root.book.title;font-size:14px;font-weight:620;letter-spacing:-0.25px;color:hit.has-hover?App.green:#f5f6f7;animate color{duration:160ms;easing:ease;}}
+    Txt{x:0;y:parent.width + 32px;width:100%;height:16px;text:root.book.author;color:App.grey;}
+    if !App.grouped: Txt{x:0;y:parent.width + 52px;width:100%;height:16px;text:root.book.remaining;font-size:11px;color:App.grey;}
+    if !App.grouped && book.progress>0: Meter{x:0;y:parent.width + 74px;width:100%;fraction:root.book.progress;}
+    hit:=Tap{clicked=>{App.act(App.grouped?"Select":"Details",root.book.id);}pointer-event(e)=>{if !App.grouped && e.button==PointerEventButton.right && e.kind==PointerEventKind.down {App.menu-left=self.absolute-position.x + self.mouse-x;App.menu-top=self.absolute-position.y + self.mouse-y;App.act("Menu",root.book.id);}}}
+    if !App.grouped: Rectangle{
+      property<bool> over:hit.has-hover || quick.has-hover;
+      opacity:over?1:0;x:parent.width - 31px - self.width/2;y:parent.width - 31px - self.width/2 + (over?0px:4px);
+      width:quick.pressed?40.74px:quick.has-hover?43.05px:42px;height:self.width;border-radius:self.width/2;background:quick.has-hover?#d3fc9d:App.green;
+      drop-shadow-color:#0006;drop-shadow-blur:15px;drop-shadow-offset-y:4px;
+      animate opacity,y,width,background{duration:160ms;easing:ease;}
+      if App.busy-player && root.book.id==App.current.id: LoadingArc{width:18px;height:18px;}
+      if !App.busy-player || root.book.id!=App.current.id: Image{width:18px;height:18px;source:root.book.id==App.current.id && App.playing?@image-url("assets/Pause.svg"):@image-url("assets/Play.svg");colorize:#111;}}
+    quick:=Tap{enabled:!App.grouped;x:parent.width - 52px;y:parent.width - 52px;width:42px;height:42px;clicked=>{App.act("Play",root.book.id);}}
+}
+component Shelf inherits Rectangle {
+    in property<string> label;
+    in property<[Book]> items;
+    in property<bool> single:true;
+    property<int> cols:single?(self.width<830px?4:self.width>1180px?6:5):max(1,floor((self.width + 20px)/170px));
+    property<length> size:(self.width - (cols - 1)*20px)/cols;
+    height:single?42px + size + 79px:ceil(items.length / cols)*(size + (App.grouped?76px:105px));
+    if single: Txt{x:0;y:0;height:26px;width:parent.width - 92px;text:App.tr(root.label);font-size:22px;font-weight:700;letter-spacing:-0.7px;}
+    if single: Txt{x:parent.width - 75px;width:75px;y:0;height:32px;text:App.tr("Show all")+"  ›";font-size:12px;color:App.grey;font-weight:600;horizontal-alignment:right;Tap{clicked=>{App.act(root.label,-1);}}}
+    for b[i] in items: Card{visible:!root.single||i<root.cols;x:mod(i,root.cols)*(root.size + 20px);y:(root.single?42px:0px) + floor(i/root.cols)*(root.size + (App.grouped?76px:105px));width:root.size;book:b;}
+}
+
+component Transport inherits Rectangle {
+    background:#191a1e;
+    property<bool> no-book:App.current.title=="" || App.busy-player;
+    if App.current.title!="": Rectangle{x:22px;width:App.mini?parent.width - 420px:parent.width*0.31 - 36px;height:46px;
+        Cover{x:0;width:46px;book:App.current;badge:false;border-radius:6px;
+            if art.has-hover: Rectangle{background:#0008;Image{width:19px;height:19px;source:App.artwork?@image-url("assets/Minimize2.svg"):@image-url("assets/Maximize2.svg");colorize:white;}}
+            art:=Tap{pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.down {App.artwork=false;App.menu-left=self.absolute-position.x + self.mouse-x;App.menu-top=self.absolute-position.y + self.mouse-y;App.act("Menu",App.current.id);}}clicked=>{if(App.mini){ App.act("Mini",0); }App.act("Close",0);App.artwork=!App.artwork;}}
+        }
+        Rectangle{x:57px;width:parent.width - 57px;height:46px;
+            Txt{x:0;width:100%;y:3px;height:20px;text:App.current.title;font-size:14px;font-weight:620;letter-spacing:-0.25px;color:meta.has-hover?App.green:#f5f6f7;animate color{duration:160ms;easing:ease;}}
+            Txt{x:0;y:27px;width:100%;height:18px;text:App.current.chapter;color:App.grey;font-size:12.5px;}
+            meta:=Tap{pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.down {App.artwork=false;App.menu-left=self.absolute-position.x + self.mouse-x;App.menu-top=self.absolute-position.y + self.mouse-y;App.act("Menu",App.current.id);}}clicked=>{App.artwork=false;if(App.mini){App.act("Mini",0);} App.act("Details",App.current.id);}}
+        }
+
+    }
+    if App.current.title=="": HorizontalLayout{x:22px;width:135px;height:28px;spacing:9px;Image{width:19px;source:@image-url("assets/Headphones.svg");colorize:App.grey;}Txt{text:App.tr("Nothing playing");color:App.grey;}}
+    Rectangle{width:340px;height:44px;x:App.mini?parent.width - 390px:(parent.width - self.width)/2;
+        Txt{visible:App.current.title!="";x:0;width:46px;text:App.elapsed;color:App.grey;font-size:11px;horizontal-alignment:right;}
+        Icon{x:51px;hint:"Previous chapter";disabled:root.no-book;glyph:@image-url("assets/SkipBack.svg");run=>{App.act("Previous",-1);}}
+        Icon{x:100px;hint:"Back";disabled:root.no-book;glyph:@image-url("assets/RotateCcw.svg");size:24px;Txt{text:App.backward;font-size:9px;font-weight:700;color:parent.tone;horizontal-alignment:center;}run=>{App.act("Skip",-App.backward);}}
+        Icon{x:149px;spinning:App.busy-player;hint:self.spinning?"Cancel":App.playing?"Pause":"Play";disabled:(App.current.title=="" && App.queue==0 && !App.available && App.live);width:42px;height:42px;fill:white;ink:#111;size:21px;glyph:App.playing?@image-url("assets/Pause.svg"):@image-url("assets/Play.svg");run=>{App.act("Play",-1);}}
+        Icon{x:205px;hint:"Forward";disabled:root.no-book;glyph:@image-url("assets/RotateCw.svg");size:24px;Txt{text:App.forward;font-size:9px;font-weight:700;color:parent.tone;horizontal-alignment:center;}run=>{App.act("Skip",App.forward);}}
+        Icon{x:254px;hint:"Next chapter or title";disabled:!App.can-advance;glyph:@image-url("assets/SkipForward.svg");run=>{App.act("Next",-1);}}
+        Txt{visible:App.current.title!="";x:294px;text:App.end;color:App.grey;font-size:11px;}
+    }
+    if App.mini: Icon{x:parent.width - 45px;glyph:@image-url("assets/Maximize2.svg");run=>{App.act("Mini",0);}}
+    if !App.mini: Rectangle{x:parent.width - self.width - 23px;width:parent.width<1140px?268px:312px;height:40px;
+        property<length> gap: (self.width - 84px)/6;
+        Txt{x:0;width:parent.gap;height:37px;text:App.speed;font-size:12px;font-weight:650;color:speedtap.has-hover?App.green:white;animate color{duration:160ms;easing:ease;}horizontal-alignment:center;speedtap:=Tap{clicked=>{App.act("Playback speed",0);}}}
+        Icon{x:parent.gap;hint:"Sleep timer";disabled:false;glyph:@image-url("assets/Timer.svg");ink:App.timer==""?#c4c6cd:App.green;run=>{App.act("Sleep timer",0);}}
+        Icon{x:parent.gap*2;hint:"Bookmarks";disabled:App.current.title=="" || App.has-episode;glyph:@image-url("assets/Bookmark.svg");run=>{App.act("Bookmarks",1);}}
+        Icon{x:parent.gap*3;hint:"Chapters";disabled:App.current.title=="";glyph:@image-url("assets/ListOrdered.svg");run=>{App.act("Chapters",0);}}
+        Icon{x:parent.gap*4;hint:"Queue";disabled:false;ink:App.panel=="Queue"?App.green:#c4c6cc;glyph:@image-url("assets/ListMusic.svg");run=>{App.act("Queue",0);}}
+        for badge[i] in [App.sleep-label,App.queue>0?App.queue+"":""]: Rectangle{
+            visible:badge!="";x:parent.gap*(i==0?1:4) + 35px - self.width;y:0;width:max(16px,num.preferred-width + 6px);height:16px;border-radius:8px;background:App.green;
+            num:=Txt{text:badge;font-size:10px;font-weight:700;color:#191a1e;horizontal-alignment:center;}
+        }
+        Icon{x:parent.gap*5;hint:"Mute or unmute";disabled:false;glyph:App.volume==0?@image-url("assets/VolumeX.svg"):@image-url("assets/Volume2.svg");run=>{App.act("Mute",0);}}
+        Rectangle{x:parent.width - 80px;width:80px;height:26px;
+            Meter{width:100%;fraction:App.volume;}
+            Rectangle{width:14px;height:14px;border-radius:7px;background:App.green;x:App.volume*parent.width - 7px;}
+            Tap{clicked=>{App.slide("volume",self.mouse-x/self.width);}moved=>{if self.pressed{App.slide("volume",self.mouse-x/self.width);}}}
+        }
+    }
+    Meter{y:0;width:100%;fraction:App.progress;visible:App.current.title!="";}
+    if seek.has-hover || seek.pressed: Rectangle{y:-5px;x:App.progress*(parent.width - 14px);width:14px;height:14px;border-radius:7px;background:App.green;}
+    seek:=Tap{enabled:!root.no-book;y:-5px;width:100%;height:14px;clicked=>{App.slide("seek",self.mouse-x/self.width);}moved=>{if self.pressed{App.slide("seek",self.mouse-x/self.width);}}}
+}
+component SelectBox inherits Rectangle {
+    in property<string> label;
+    in property<[string]> choices;
+    in property<bool> round;
+    in property<image> glyph;
+    in property<bool> audio;
+    callback choose(int);
+    height:round?40px:42px;border-radius:round?20px:10px;
+    background:hit.has-hover?#303236:round?#ffffff0c:#232428;
+    border-width:round?0px:1px;border-color:#ffffff12;
+    if round: Image{x:17px;width:18px;height:18px;source:root.glyph;colorize:white;}
+    Txt{x:root.round?44px:14px;width:parent.width - self.x - 26px;text:App.tr(root.label);font-size:13px;font-weight:600;}
+    Image{x:parent.width - 22px;width:15px;height:15px;source:@image-url("assets/ChevronDown.svg");colorize:white;}
+    hit:=Tap{clicked=>{if(root.audio){App.act("Outputs",0);}if(root.choices.length>0){pick.show();}}}
+    pick:=PopupWindow{
+        x:0;y:root.height + 3px;width:root.width;height:min(280px,root.choices.length*34px + 8px);
+        Rectangle{background:#28292d;}
+        Flickable{interactive:root.choices.length>8;width:100%;height:100%;content-width:self.width;content-height:root.choices.length*34px + 8px;
+        for value[i] in root.choices: Rectangle{x:4px;y:4px + i*34px;width:parent.width - 8px;height:34px;background:over.has-hover?#ffffff20:value==root.label?#ffffff12:transparent;border-radius:5px;
+            Txt{x:9px;width:parent.width - 13px;text:App.tr(value);}
+            over:=Tap{clicked=>{root.choose(i);pick.close();}}
+        }
+        }
+    }
+}
+component SwitchRow inherits Rectangle{
+    in property<string> label;
+    in property<bool> checked;
+    in property<bool> square;
+    callback run;
+    height:square?20px:48px;
+    Txt{x:root.square?25px:0px;width:parent.width - (root.square?25px:48px);height:parent.height;wrap:word-wrap;text:App.tr(root.label);font-size:root.square?13px:14px;font-weight:root.square?400:550;}
+    Rectangle{x:root.square?0px:parent.width - 40px;width:root.square?16px:40px;height:root.square?16px:23px;border-radius:root.square?3px:14px;background:root.checked?App.green:#424349;
+        if !root.square: Rectangle{x:root.checked?20px:3px;width:17px;height:17px;border-radius:9px;background:root.checked?#111:white;}
+        if root.square && root.checked: Image{width:14px;height:14px;source:@image-url("assets/Check.svg");colorize:#111;}
+    }
+    Tap{clicked=>{root.run();}}
+}
+component PanelBox inherits Rectangle{
+    background:#191a1d;border-radius:18px;border-color:#ffffff12;border-width:1px;
+    in property<string> title;
+    in property<image> glyph;
+    Image{x:25px;y:27px;width:19px;height:19px;source:root.glyph;colorize:App.green;}
+    Txt{x:53px;y:25px;height:23px;text:App.tr(root.title);font-size:19px;font-weight:700;letter-spacing:-0.5px;}
+}
+component Fold inherits Rectangle{
+    in property<string> label;
+    callback run;
+    height:51px;
+    Rectangle{y:0;width:100%;height:1px;background:#ffffff11;}
+    Txt{x:0;width:parent.width - 30px;text:App.tr(root.label);font-size:14px;font-weight:650;}
+    Image{x:parent.width - 19px;width:19px;height:19px;source:@image-url("assets/ChevronDown.svg");colorize:App.grey;}
+    Tap{clicked=>{root.run();}}
+}
+component NumberOption inherits Rectangle{
+    in property<int> idx;
+    in property<string> label;
+    in property<[int]> numbers;
+    in property<[string]> choices;
+    in property<string> unit;
+    height:48px;
+    Txt{x:0;width:parent.width - 112px;text:App.tr(root.label);font-size:14px;wrap:word-wrap;}
+    SelectBox{x:parent.width - 104px;width:104px;height:38px;choices:root.choices;label:App.options[root.idx]+root.unit;choose(i)=>{App.act("Option",root.idx*1000 + root.numbers[i]);}}
+}
+component SecondsOption inherits NumberOption{
+    unit:" s";numbers:[0,2,3,5,10,15,20,30,45,60];choices:["0 s","2 s","3 s","5 s","10 s","15 s","20 s","30 s","45 s","60 s"];
+}
+component SleepPanel inherits Rectangle {
+    property<length> start:App.timer==""?0px:48px;
+    if App.timer!="": Pill{x:0;y:0;title:"+5 min";run=>{App.act("Select",-2);}}
+    for n[i] in [5,10,15,20,30,45,60,90]: Rectangle{x:mod(i,2)*138px;y:root.start + floor(i/2)*49px;width:129px;height:40px;border-radius:12px;background:hit.has-hover?#ffffff18:#ffffff0b;
+        Txt{text:n+" "+App.tr("minutes");horizontal-alignment:center;font-weight:600;}
+        hit:=Tap{clicked=>{App.act("Select",n);}}
+    }
+    Rectangle{x:0;y:root.start + 205px;width:82px;height:40px;background:#25262b;border-radius:8px;
+        TextInput{width:100%;height:100%;vertical-alignment:center;horizontal-alignment:center;text<=>App.timer-input;single-line:true;input-type:number;color:white;}}
+    Txt{x:87px;y:root.start + 205px;height:40px;text:"min";color:App.grey;}
+    Pill{x:119px;y:root.start + 205px;with-icon:true;glyph:@image-url("assets/Timer.svg");title:"Start timer";colored:true;run=>{App.act("Select",clamp(round(App.timer-input.to-float()),1,720));}}
+    for span[i] in App.ends: Rectangle{x:0;y:root.start + 258px + i*46px;width:100%;height:45px;
+        Txt{x:0;text:i==0?App.tr("End of chapter"):App.tr("After ")+(i + 1)+App.tr(" chapters");}
+        Txt{x:parent.width - 80px;width:80px;text:span;horizontal-alignment:right;color:App.grey;}
+        Tap{clicked=>{App.act("After chapters",i);}}
+    }
+    if App.timer!="": Pill{x:0;y:root.start + 264px + App.ends.length*46px;title:"Turn off";run=>{App.act("Select",0);}}
+}
+component SpeedPanel inherits Rectangle {
+    height:91px;
+            Txt{x:0;y:0px;height:21px;text:App.tr("Playback speed")+" · "+App.speed;color:App.grey;}
+            Rectangle{x:0;y:37px;width:100%;height:4px;background:#4b4c51;border-radius:2px;
+                Rectangle{x:0;width:parent.width*App.rate;height:4px;background:App.green;}
+                Rectangle{x:(parent.width - 16px)*App.rate;width:16px;height:16px;border-radius:8px;background:App.green;}
+                Tap{height:24px;clicked=>{App.act("Set speed",50 + round(50*clamp(self.mouse-x/self.width,0,1))*5);}moved=>{if(self.pressed){App.rate=clamp(self.mouse-x/self.width,0,1);}}pointer-event(e)=>{if(e.kind==PointerEventKind.up){App.act("Set speed",50 + round(50*clamp(self.mouse-x/self.width,0,1))*5);}}}
+            }
+            HorizontalLayout{x:0;y:59px;width:min(342px,parent.width);height:32px;spacing:7px;
+                for v in [75,100,125,150,175,200]: Rectangle{border-radius:16px;background:App.speed==v/100+"×"?#344027:#25262a;horizontal-stretch:1;
+                    Txt{text:v/100+"×";horizontal-alignment:center;font-size:12px;font-weight:650;color:App.speed==self.text?App.green:white;}
+                    Tap{clicked=>{App.act("Set speed",v);}}
+                }
+            }
+}
+component DownloadRules inherits Rectangle{
+    property<bool> expanded;
+    property<length> label-extra:self.width<300px?18px:0px;
+    property<length> hint-height:self.width<320px?100px:self.width<410px?80px:62px;
+    property<length> fold-top:110px + label-extra + hint-height;
+    height:fold-top + (expanded?247px:53px);
+    Txt{x:0;y:0;height:16px;text:App.tr("Automatic downloads");font-weight:550;}
+    SelectBox{x:0;y:24px;width:100%;choices:["Off","Current and next file","Stay five chapters ahead","Entire title on play"];label:self.choices[App.auto-download];choose(i)=>{App.act("Auto download",i);}}
+    SwitchRow{x:0;y:82px;width:100%;height:20px + root.label-extra;label:"Preload the next queued title";square:true;checked:App.preload;run=>{App.act("Preload",0);}}
+    Text{x:0;y:110px + root.label-extra;width:100%;height:root.hint-height;font-size:13px;color:App.grey;wrap:word-wrap;overflow:elide;text:App.tr("Queue preload saves the opening or resume section and five chapters ahead. Files stay on this device until you remove them. A single-file book downloads in full.");}
+    Fold{x:0;y:root.fold-top;width:100%;label:"Download rules";run=>{root.expanded=!root.expanded;}}
+    if root.expanded: NumberOption{x:0;y:root.fold-top + 51px;width:100%;label:"Storage limit";idx:12;unit:" GB";numbers:[0,1,2,5,10,20,50,100];choices:["0 GB","1 GB","2 GB","5 GB","10 GB","20 GB","50 GB","100 GB"];}
+    if root.expanded: NumberOption{x:0;y:root.fold-top + 99px;width:100%;label:"Retry failed transfers";idx:13;numbers:[0,1,2,3,5];choices:["0","1","2","3","5"];}
+    if root.expanded: NumberOption{x:0;y:root.fold-top + 147px;width:100%;label:"Remove finished auto-downloads";idx:14;unit:App.german?" Tage":" days";numbers:[0,1,3,7,14,30];choices:["0","1","3","7","14","30"];}
+    if root.expanded: Text{x:0;y:root.fold-top + 201px;width:100%;wrap:word-wrap;color:App.grey;font-size:13px;text:App.tr("Pinned and manually saved books stay on this device.");}
+}
+component Rows inherits Rectangle {
+    in property<[Row]> entries:App.rows;
+    height:entries.length * 62px;
+    for r[i] in entries: Rectangle{
+        y:i*62px;x:0;width:100%;height:61px;
+        border-radius:8px;background:hit.has-hover?#ffffff0c:transparent;
+        Txt{x:11px;y:r.hint==""?20px:8px;height:22px;width:parent.width - (r.tools==""?92px:r.tools=="queue"?92px:155px);text:App.tr(r.title);font-size:14px;font-weight:600;}
+        Txt{x:11px;y:32px;height:20px;width:parent.width - (r.tools==""?92px:r.tools=="queue"?92px:155px);text:App.tr(r.hint);color:App.grey;}
+        Txt{x:parent.width - (r.tools==""?90px:160px);width:75px;horizontal-alignment:right;color:App.green;text:App.tr(r.more);}
+        hit:=Tap{clicked=>{App.act("Select",r.value);}}
+        if r.tools=="mark": Icon{x:parent.width - 79px;y:13px;glyph:@image-url("assets/Pencil.svg");run=>{App.act("Rename",r.value);}}
+        if r.tools=="queue" && r.value>0: Icon{x:parent.width - 79px;y:13px;glyph:@image-url("assets/ArrowUp.svg");run=>{App.act("Move",r.value);}}
+        if r.tools!="": Icon{x:parent.width - 40px;y:13px;glyph:r.tools=="queue"?@image-url("assets/X.svg"):@image-url("assets/Trash2.svg");run=>{App.act(r.tools=="queue"?"Dequeue":"Delete mark",r.value);}}
+        Rectangle{height:1px;y:parent.height - 1px;width:100%;background:#ffffff10;}
+    }
+}
+component PrintedCover inherits Rectangle{
+    in property<Book> book;
+    height:self.width*1.5;border-radius:8px;clip:true;background:@linear-gradient(145deg,#415847,#1d2723);
+    Text{width:80%;height:80%;text:root.book.title;horizontal-alignment:center;vertical-alignment:center;wrap:word-wrap;overflow:elide;font-family:"Georgia";font-size:18px;font-weight:600;color:#e6efdc;}
+    Image{width:100%;height:100%;source:root.book.art;image-fit:cover;}
+    Rectangle{width:100%;height:100%;background:@linear-gradient(90deg,#0003,transparent 2%,#fff2 3%,#0002 4%,transparent 6%);}
+}
+component BookTile inherits Rectangle{
+    in property<Book> book;
+    height:cover.height + 51px;
+    if App.grouped: Rectangle{x:0;y:0;width:100%;height:cover.height;
+        for idx in [2,1]: Rectangle{visible:idx<root.book.layers.length;
+            width:cover.width*(idx==1?0.94:0.88);height:self.width*1.5;x:cover.width*(idx==1?0.2:0.43);
+            background:#1d2723;drop-shadow-color:#0007;drop-shadow-blur:12px;drop-shadow-offset-x:3px;drop-shadow-offset-y:4px;border-radius:8px;
+            Rectangle{clip:true;border-radius:8px;background:#1d2723;
+                Image{source:root.book.layers[idx];width:100%;height:100%;image-fit:ImageFit.cover;}
+                Rectangle{background:idx==1?#0003:#00000059;}
+            }
+        }
+    }
+    cover:=PrintedCover{x:0;y:0;width:parent.width*(App.grouped?0.76:1);book:root.book;}
+    Txt{x:0;y:cover.height + 8px;width:100%;height:18px;text:root.book.title;font-size:App.grouped?15px:14px;font-weight:700;color:tile.has-hover?App.green:#f5f6f7;animate color{duration:160ms;easing:ease;}}
+    Txt{x:0;y:cover.height + 29px;width:100%;height:16px;text:root.book.author;color:App.grey;font-size:12px;}
+    if !App.grouped && root.book.progress>0: Txt{x:0;y:cover.height + 52px;font-size:12px;color:App.green;text:root.book.progress>=0.999?"✓":round(root.book.progress*100)+"%";}
+    tile:=Tap{pointer-event(e)=>{if !App.grouped && e.button==PointerEventButton.right && e.kind==PointerEventKind.down {App.act("Details",root.book.id);}}clicked=>{App.act(App.grouped?"Select":"Details",root.book.id);}}
+}
+component PrintedShelf inherits Rectangle{
+    in property<[Book]> items;
+    in property<string> label;
+    property<length> size:clamp(root.width*0.156,136px,180px);
+    height:items.length==0?0px:size*1.5 + 151px;
+    if root.items.length>0: Txt{x:0;y:22px;height:26px;text:App.tr(root.label)+"  ›";font-size:21px;font-weight:700;letter-spacing:-0.6px;Tap{clicked=>{App.act(root.label,-1);}}}
+    if root.items.length>0: Flickable{y:64px;width:100%;height:root.height - 65px;content-height:self.height;content-width:max(self.width,root.items.length*(root.size + 20px));
+        for b[i] in root.items: BookTile{x:i*(root.size + 20px);y:0;width:root.size;book:b;}
+    }
+}
+component BookHome inherits Rectangle{
+    height:finished.y + finished.height + 30px;
+    if App.hero.title!="": Rectangle{x:0;y:0;width:100%;height:180px;border-radius:18px;background:@linear-gradient(115deg,#27392f,#1c2322);
+        PrintedCover{x:20px;width:92px;book:App.hero;}
+        Txt{x:142px;y:36px;height:18px;color:App.green;text:App.tr("Continue reading")+" · "+round(App.hero.progress*100)+"%";font-weight:700;}
+        Txt{x:142px;y:62px;height:33px;width:parent.width - 214px;font-size:26px;font-weight:700;text:App.hero.title;}
+        Txt{x:142px;y:100px;height:20px;text:App.hero.author;color:App.grey;}
+        Meter{x:142px;y:136px;width:min(460px,parent.width - 200px);fraction:App.hero.progress;}
+        Image{x:parent.width - 54px;width:23px;height:23px;source:@image-url("assets/BookOpen.svg");colorize:App.green;}
+        Tap{clicked=>{App.act("Play",App.hero.id);}}
+    }
+    first:=PrintedShelf{y:App.hero.title==""?0px:196px;width:100%;label:"In progress";items:App.recent;}
+    sequels:=PrintedShelf{y:first.y + first.height;width:100%;label:"Next in your series";items:App.next-volumes;}
+    latest:=PrintedShelf{y:sequels.y + sequels.height;width:100%;label:"Recently added";items:App.added;}
+    favorites:=PrintedShelf{y:latest.y + latest.height;width:100%;label:"Favorites";items:App.alphabetical;}
+    finished:=PrintedShelf{y:favorites.y + favorites.height;width:100%;label:"Finished";items:App.completed-books;}
+}
+component BookDialog inherits Rectangle{
+    background:#000b;
+    Tap{clicked=>{App.act("Close",0);}}
+    Rectangle{width:650px;height:min(root.height - 50px,405px + App.shelves.length*30px);border-radius:16px;background:#1a1b1f;border-color:#ffffff20;border-width:1px;
+        TouchArea{}
+        Icon{x:parent.width - 42px;y:5px;glyph:@image-url("assets/X.svg");run=>{App.act("Close",0);}}
+        PrintedCover{x:32px;y:32px;width:186px;book:App.selected;}
+        Flickable{x:242px;y:34px;width:375px;height:parent.height - 56px;content-width:self.width;content-height:max(self.height,create.y + 52px);
+            Txt{x:0;y:0;width:335px;height:20px;text:App.edition;color:App.grey;font-size:12px;}
+            Text{x:0;y:29px;height:52px;width:100%;wrap:word-wrap;overflow:elide;color:white;text:App.selected.title;font-size:20px;font-weight:700;}
+            Txt{x:0;y:86px;width:100%;height:22px;text:App.selected.author;color:App.green;font-weight:600;Tap{clicked=>{App.act("Book author",0);}}}
+            read:=Pill{x:0;y:123px;colored:true;with-icon:true;glyph:@image-url("assets/BookOpen.svg");title:App.selected.progress>0?"Resume":"Read";run=>{App.act("Play",App.selected.id);}}
+            Icon{x:read.width + 10px;y:125px;glyph:@image-url("assets/Heart.svg");ink:App.selected.favorite?App.green:white;run=>{App.act("Book favorite",0);}}
+            if App.can-download||App.saved-book: Icon{x:read.width + 55px;y:125px;glyph:App.saved-book?@image-url("assets/Trash2.svg"):@image-url("assets/ArrowDownToLine.svg");run=>{App.act("Book save",0);}}
+            Txt{x:0;y:177px;height:22px;text:"✓  "+App.tr(App.read-book?"Mark unread":"Mark as read");Tap{clicked=>{App.act("Book read",0);}}}
+            desc:=Text{x:0;y:220px;width:100%;text:App.description;color:App.grey;font-size:13px;wrap:word-wrap;}
+            header:=Txt{x:0;y:desc.y + desc.height + 26px;height:20px;text:App.tr("Collections on this device");font-weight:700;}
+            for shelf[i] in App.shelves: SwitchRow{x:0;y:header.y + 32px + i*30px;width:100%;label:shelf.title;square:true;checked:shelf.more=="On";run=>{App.act("Book collection",i);}}
+            create:=Rectangle{x:0;y:header.y + 35px + App.shelves.length*30px;width:293px;height:42px;border-radius:8px;background:#25262b;
+                if App.collection=="": Txt{x:12px;text:App.tr("New collection");color:App.grey;}
+                TextInput{x:12px;width:parent.width - 24px;height:100%;single-line:true;color:white;vertical-alignment:center;text<=>App.collection;accepted=>{App.act("Book collection",-1);}}
+            }
+            Txt{x:302px;y:create.y;height:42px;text:App.tr("Create");color:App.green;Tap{clicked=>{App.act("Book collection",-1);}}}
+        }
+    }
+}
+component SeriesInfo inherits Rectangle{
+    background:@linear-gradient(115deg,#20322c,#1b1c20);border-radius:18px;border-width:1px;border-color:#ffffff12;
+    height:base + (App.series-next>=0?184px:75px);
+    property<length> base:App.missing==""?56px:86px;
+    Txt{x:22px;y:20px;height:20px;text:App.series-done+" "+App.tr("finished");font-size:14px;font-weight:700;}
+    Txt{x:parent.width - 215px;y:20px;width:190px;height:20px;text:App.series-time+" "+App.tr("left");horizontal-alignment:right;color:App.grey;}
+    if App.missing!="": Txt{x:22px;y:48px;height:20px;text:App.tr("Missing from this shelf")+" · "+App.missing;color:App.grey;}
+    for part[i] in App.series-parts: Meter{property<length> step:(root.width - 40px)/max(1,App.series-parts.length);x:22px + i*self.step;y:root.base;width:max(1px,self.step - 4px);fraction:part;height:6px;}
+    if App.series-next>=0: Rectangle{x:22px;y:root.base + 22px;width:parent.width - 44px;height:80px;
+        Txt{x:0;y:0;width:100%;height:21px;text:App.tr("Up next")+" · "+App.up-next;color:App.grey;}
+        resume:=Pill{x:0;y:35px;title:"Continue series";colored:true;with-icon:true;glyph:@image-url("assets/Play.svg");run=>{App.act("Play",App.series-next);}}
+        if App.can-download: Pill{x:resume.width + 10px;y:35px;title:"Download remaining";with-icon:true;glyph:@image-url("assets/ArrowDownToLine.svg");run=>{App.act("Download remaining",0);}}
+    }
+    SwitchRow{x:22px;y:parent.height - 60px;width:parent.width - 44px;label:"Play next book in series";checked:App.prefs[5].more=="On";run=>{App.act("Preference",5);}}
+}
+component DownloadsPage inherits Rectangle{
+    property<bool> expanded;
+    height:rules.y + rules.height + 35px;
+    travel:=Rectangle{y:0;width:100%;height:root.expanded?201px + App.trip.length*44px + (App.trip-short?35px:0px):64px;border-radius:18px;border-color:#ffffff14;border-width:1px;background:@linear-gradient(115deg,#20322c,#191a1d);
+        Image{x:21px;y:23px;width:19px;height:19px;source:@image-url("assets/Plane.svg");colorize:App.green;}
+        Fold{x:51px;y:6px;width:parent.width - 72px;label:"Travel mode";run=>{root.expanded=!root.expanded;}}
+        if root.expanded: Rectangle{x:21px;y:53px;width:parent.width - 42px;height:parent.height - 65px;
+            Txt{x:0;y:0;height:22px;width:100%;text:App.tr("Pack your current book, queue and next volumes for offline listening. Single-file books download in full.");color:App.grey;}
+            for hours[i] in [2,5,12,24]: Rectangle{x:i*(self.width + 12px);y:32px;width:(parent.width - 36px)/4;height:40px;border-radius:20px;background:App.hours==hours?#344027:#ffffff0b;
+                Txt{width:100%;text:hours+" h";horizontal-alignment:center;color:App.hours==hours?App.green:white;font-weight:650;}
+                Tap{clicked=>{App.act("Trip hours",hours);}}
+            }
+            for item[i] in App.trip: Rectangle{x:0;y:80px + i*44px;width:100%;height:44px;
+                Txt{x:0;width:parent.width - 120px;text:item.title;font-size:14px;}
+                Txt{x:parent.width - 114px;width:114px;horizontal-alignment:right;text:item.more;font-weight:700;}
+            }
+            if App.trip-short: Txt{x:0;y:81px + App.trip.length*44px;height:24px;text:App.tr("Add more to the queue to cover the full trip.");color:App.grey;}
+            if App.trip.length>0&&App.can-download: Pill{x:0;y:parent.height - 43px;title:"Download for trip";with-icon:true;glyph:@image-url("assets/ArrowDownToLine.svg");run=>{App.act("Travel plan",0);}}
+        }
+    }
+    Image{x:0;y:travel.height + 22px;width:19px;height:19px;source:@image-url("assets/HardDrive.svg");colorize:App.green;}
+    Txt{x:27px;y:travel.height + 22px;height:19px;color:App.green;text:App.tr("On this device");font-weight:600;}
+    title:=Txt{x:0;y:travel.height + 54px;height:38px;text:App.tr("Downloads");font-size:34px;font-weight:700;letter-spacing:-1.6px;}
+    Txt{x:title.preferred-width + 9px;y:title.y + 13px;height:17px;text:App.storage;font-size:14px;color:App.grey;font-weight:700;}
+    if App.transfers>0: Pill{x:parent.width - self.width - 196px;y:title.y;title:App.paused?"Resume":"Pause";run=>{App.act("Pause downloads",0);}}
+    if App.transfers>0: Pill{x:parent.width - self.width;y:title.y;title:"Cancel download";run=>{App.act("Preference",16);}}
+    empty:=Text{visible:App.books.length==0;x:0;y:title.y + 51px;width:100%;font-size:14px;wrap:word-wrap;text:App.tr("Open a title to save it here. Enable automatic downloads in Settings to keep upcoming chapters ready.");color:App.grey;}
+    for b[i] in App.books: Rectangle{x:0;y:title.y + 52px + i*185px;width:100%;height:173px;border-radius:14px;border-width:1px;border-color:#ffffff12;background:#191a1d;
+        Icon{x:19px;y:30px;width:42px;size:21px;spinning:App.busy-player && App.current.id==b.id;glyph:App.playing&&App.current.id==b.id?@image-url("assets/Pause.svg"):@image-url("assets/Play.svg");fill:white;ink:#111;run=>{App.act("Play",b.id);}}
+        Txt{x:75px;y:19px;width:parent.width - 312px;height:17px;text:b.title;font-size:14px;font-weight:650;Tap{clicked=>{App.act("Details",b.id);}}}
+        Txt{x:75px;y:40px;width:parent.width - 312px;height:19px;text:b.author+" · "+b.remaining;font-size:12px;color:App.grey;}
+        Txt{x:75px;y:63px;height:17px;text:App.tr(b.pinned?"Unpin download":"Pin download");font-weight:650;color:App.green;Tap{clicked=>{App.act("Pin",b.id);}}}
+        if !b.busy && b.remaining!="Downloaded" && b.remaining!="Heruntergeladen": Pill{x:parent.width - self.width - 74px;y:32px;height:36px;title:"Finish download";run=>{App.act("Finish download",b.id);}}
+        Icon{x:parent.width - 53px;y:33px;glyph:@image-url("assets/Trash2.svg");run=>{App.act("Remove",b.id);}}
+        Meter{x:19px;y:110px;width:parent.width - 38px;fraction:b.progress;}
+        Txt{x:19px;y:128px;height:23px;text:b.chapter;color:App.grey;}
+    }
+    ahead:=Txt{x:0;y:App.books.length==0?empty.y + empty.height + 28px:title.y + 79px + App.books.length*185px;height:26px;font-size:22px;font-weight:700;text:App.tr("Listening ahead");}
+    rules:=DownloadRules{x:0;y:ahead.y + 46px;width:min(parent.width,360px);}
+}
+component AboutPage inherits Rectangle{
+    height:card.height + 62px;
+    property<int> opened:-1;
+    Txt{x:0;y:0;height:38px;text:App.tr("About Sonora");font-size:34px;font-weight:700;letter-spacing:-1.6px;}
+    card:=Rectangle{x:0;y:62px;width:100%;height:440px + (root.opened>=0?320px:0px);border-radius:18px;background:#191a1d;border-color:#ffffff12;border-width:1px;
+        Image{x:25px;y:25px;width:72px;height:72px;source:@image-url("../public/sonora.svg");}
+        Txt{x:117px;y:32px;height:30px;text:"Sonora";font-size:26px;font-weight:700;}
+        Txt{x:223px;y:38px;height:20px;text:"v"+App.prefs[18].hint;font-weight:700;color:App.green;}
+        Txt{x:117px;y:68px;height:20px;text:App.tr("Original development by Leine97");color:App.grey;}
+        for label[i] in ["GitHub","Source code"]: Pill{x:25px + i*129px;y:122px;title:label;with-icon:true;glyph:@image-url("assets/ExternalLink.svg");run=>{App.act("Project",i);}}
+        Txt{x:25px;y:185px;height:20px;text:"© 2027 Leine97 · GPL-3.0-only";color:App.grey;}
+        Text{x:25px;y:208px;width:parent.width - 50px;height:44px;wrap:word-wrap;text:App.tr("You may redistribute and modify Sonora under GNU GPL version 3. It comes without warranty.");font-size:13px;color:App.grey;}
+        for label[i] in ["Copyright and attribution","GNU General Public License v3.0","Third-party notices"]: Fold{x:25px;y:258px + i*51px + (root.opened>=0 && root.opened<i?320px:0px);width:parent.width - 50px;label:label;run=>{root.opened=root.opened==i?-1:i;App.act("Document",root.opened);}}
+        if root.opened>=0: Flickable{x:25px;y:309px + root.opened*51px;width:parent.width - 50px;height:310px;content-width:self.width;content-height:doc.height;doc:=Text{x:0;y:0;width:parent.width;wrap:word-wrap;color:#c4c6cd;text:App.document;font-size:13px;}}
+    }
+}
+component AdminPage inherits Rectangle{
+    height:710px + App.libraries.length*64px;
+    Image{x:0;y:1px;width:19px;height:19px;source:@image-url("assets/ShieldCheck.svg");colorize:App.green;}
+    Txt{x:27px;y:0;height:19px;text:App.tr(App.role)+" · "+App.account;color:App.green;font-weight:600;}
+    Txt{x:0;y:32px;height:38px;text:App.tr("Server management");font-size:34px;font-weight:700;letter-spacing:-1.6px;}
+    Txt{x:0;y:99px;height:22px;text:App.prefs[0].hint;color:App.grey;}
+    Pill{x:parent.width - self.width;y:90px;title:"Refresh";with-icon:true;glyph:@image-url("assets/RefreshCw.svg");run=>{App.act("Admin action",-4);}}
+    for label[i] in ["Users","Online","Open sessions","Backups"]: Rectangle{x:i*(self.width + 12px);y:153px;width:(root.width - 36px)/4;height:96px;border-radius:15px;background:#191a1d;border-width:1px;border-color:#ffffff12;
+        Txt{x:18px;y:18px;height:17px;text:App.tr(label);color:App.grey;}
+        Txt{x:18px;y:40px;height:36px;text:App.admin-counts[i];font-size:28px;font-weight:700;}
+    }
+    Txt{x:0;y:287px;height:26px;text:App.tr("Server console");font-size:22px;font-weight:700;}
+    SelectBox{x:parent.width - 160px;y:278px;width:160px;choices:["Current","Classic"];label:App.console?"Classic":"Current";choose(i)=>{if((i==1)!=App.console){App.act("Admin action",-3);}}}
+    Txt{x:0;y:336px;height:20px;text:App.tr("Open the full Audiobookshelf console in your browser.");color:App.grey;}
+    for name[i] in ["General","Libraries","Users","API keys","Listening sessions","Backups","Server logs","Notifications","Email","Metadata tools","RSS feeds","Authentication"]: Rectangle{
+        x:mod(i,4)*(self.width + 12px);y:376px + floor(i/4)*69px;width:(root.width - 36px)/4;height:57px;border-radius:13px;background:button.has-hover?#28292c:#191a1d;border-width:1px;border-color:#ffffff16;
+        Image{x:17px;width:19px;height:19px;colorize:white;source:[@image-url("assets/Settings2.svg"),@image-url("assets/LibraryBig.svg"),@image-url("assets/Users.svg"),@image-url("assets/KeyRound.svg"),@image-url("assets/History.svg"),@image-url("assets/DatabaseBackup.svg"),@image-url("assets/List.svg"),@image-url("assets/Bell.svg"),@image-url("assets/Mail.svg"),@image-url("assets/Tags.svg"),@image-url("assets/Globe.svg"),@image-url("assets/ShieldCheck.svg")][i];}
+        Txt{x:46px;width:parent.width - 74px;text:App.tr(name);font-weight:600;}
+        Txt{x:parent.width - 26px;text:"↗";color:App.grey;}
+        button:=Tap{clicked=>{App.act("Admin action",-10 - i);}}
+    }
+    Txt{x:0;y:600px;height:26px;text:App.tr("Quick actions");font-size:22px;font-weight:700;}
+    for name[i] in App.libraries: Rectangle{x:0;y:642px + i*64px;width:100%;height:63px;
+        Txt{x:0;text:name;font-weight:600;}
+        Pill{x:parent.width - self.width;height:36px;title:"Scan library";run=>{App.act("Admin action",i);}}
+    }
+    Pill{x:0;y:655px + App.libraries.length*64px;title:"Server backup";run=>{App.act("Admin action",-2);}}
+}
+component LibraryTools inherits Rectangle{
+    height:42px;
+    if !App.reading && App.books.length>0: Pill{x:0;width:110px;colored:true;with-icon:true;glyph:@image-url("assets/Play.svg");title:"Play all";run=>{App.act("Play all",0);}}
+    if !App.reading && App.books.length>0: Icon{x:120px;glyph:@image-url("assets/ListPlus.svg");run=>{App.act("Queue all",0);}}
+    if !App.reading: SelectBox{x:parent.width - self.width - sort.width - 55px;width:155px;
+        choices:["All","Unplayed","In progress","Finished"];label:self.choices[App.filter];choose(i)=>{App.act("Filter",i);}}
+    sort:=SelectBox{border-radius:App.reading?21px:10px;border-width:App.reading?0px:1px;x:parent.width - self.width - (App.reading?0px:45px);width:App.reading?163px:120px;
+        choices:App.print-series?["Series order","Title","Last read","Recently added","Author"]:App.reading?["Title","Last read","Recently added","Author"]:["Default","Title","Author","Newest","Duration"];
+        label:App.print-series && App.sort==0?"Series order":App.reading?(App.sort==5?"Last read":App.sort==3?"Recently added":App.sort==2?"Author":"Title"):self.choices[App.sort];
+        choose(i)=>{App.act("Sort",App.print-series?[0,1,5,3,2][i]:App.reading?[1,5,3,2][i]:i);}}
+    if !App.reading: Icon{x:parent.width - 35px;glyph:App.list-mode?@image-url("assets/LayoutGrid.svg"):@image-url("assets/List.svg");ink:App.grey;run=>{App.act("List mode",0);}}
+    if App.reading: Rectangle{x:0;width:94px;height:44px;background:#282a2e;border-radius:22px;
+        for list[i] in [false,true]: Rectangle{
+            x:3px + i*44px;width:44px;height:38px;border-radius:19px;
+            background:App.list-mode==list?App.green:hit.has-hover?#ffffff17:transparent;
+            Image{width:18px;height:18px;source:list?@image-url("assets/List.svg"):@image-url("assets/LayoutGrid.svg");colorize:App.list-mode==list?#14210e:#c4c6cc;}
+            hit:=Tap{clicked=>{if(App.list-mode!=list){App.act("List mode",0);}}}
+        }
+    }
+}
+component BookList inherits Rectangle{
+    height:App.books.length*72px;
+    for b[i] in App.books: Rectangle{
+        y:i*72px;width:100%;height:70px;background:t.has-hover?#ffffff09:transparent;border-radius:10px;
+        Cover{x:10px;width:50px;book:b;badge:false;}
+        Txt{x:74px;y:13px;width:parent.width - 310px;height:20px;text:b.title;font-size:15px;font-weight:650;}
+        Txt{x:74px;y:36px;width:parent.width - 310px;height:18px;text:b.author;color:App.grey;}
+        Txt{x:parent.width - 226px;width:142px;text:b.remaining;color:App.grey;horizontal-alignment:right;}
+        t:=Tap{clicked=>{App.act("Details",b.id);}pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.down {App.menu-left=self.absolute-position.x + self.mouse-x;App.menu-top=self.absolute-position.y + self.mouse-y;App.act("Menu",b.id);}}}
+        Icon{x:parent.width - 58px;glyph:App.reading?@image-url("assets/BookOpen.svg"):@image-url("assets/Play.svg");run=>{App.act("Play",b.id);}}
+    }
+}
+component DetailInfo inherits Rectangle{
+    height:description.y + description.height + 30px;
+    if !App.hero.ebook && App.can-download: Rectangle{x:0;y:0;width:100%;height:36px;
+        full:=Pill{x:0;height:36px;with-icon:true;title:"Download full book";glyph:@image-url("assets/ArrowDownToLine.svg");run=>{App.act("Detail download",1);}}
+        Pill{x:full.width + 10px;height:36px;title:"Next 5 chapters";run=>{App.act("Detail download",2);}}
+    }
+    chips:=HorizontalLayout{x:0;y:App.can-download&&!App.hero.ebook?56px:0px;width:100%;height:36px;spacing:9px;alignment:start;
+        for r in App.rows: Pill{title:r.hint;height:36px;max-width:root.width/4;run=>{App.act("Select",r.value);}}
+    }
+    description:=Text{x:0;y:chips.y + 52px;width:100%;text:App.description;wrap:word-wrap;color:#c4c6cd;font-size:14px;}
+}
+component LibraryPage inherits Rectangle{
+    property<bool> print-grid:App.reading&&!marks&&!as-list;
+    property<bool> links:App.reading&&App.grouped&&App.view!="Series";
+    property<int> print-cols:max(1,floor((self.width + 18px)/(links?325px:App.grouped?204px:163px)));
+    property<length> print-gap:App.grouped?22px:18px;
+    property<length> print-size:(self.width - (print-cols - 1)*print-gap)/print-cols;
+    property<length> print-step:links?70px:App.grouped?print-size*1.14 + 81px:print-size*1.5 + 83px;
+    property<bool> marks:App.query==""&&(App.view=="Bookmarks"||App.view=="Notebook");
+    property<bool> tools:!App.grouped&&!marks&&App.view!="Notebook"&&App.live;
+    property<bool> as-list:App.list-mode&&tools;
+    property<length> offset:tools?128px + extra:marks?110px:62px;
+    property<length> extra:App.series?summary.height + 22px:0px;
+    property<string> name:App.query!=""?"Search":App.view=="All audiobooks"?"Audiobooks":App.view;
+    height:bottom + 65px;
+    property<length> bottom:offset + (marks?App.rows.length*62px:print-grid?ceil(App.books.length/print-cols)*print-step:as-list?App.books.length*72px:grid.height);
+    heading:=Txt{x:0;y:0;height:38px;max-width:parent.width - 60px;text:App.tr(root.name);font-size:34px;font-weight:700;letter-spacing:-1.6px;}
+    if !App.reading: Txt{x:min(heading.preferred-width + 7px,root.width - 48px);y:13px;height:17px;text:App.count;font-size:14px;font-weight:700;color:App.grey;}
+    summary:=SeriesInfo{visible:App.series;y:62px;width:100%;}
+    if root.tools: LibraryTools{y:62px + root.extra;width:100%;}
+    if root.marks && App.view=="Notebook": Pill{x:0;y:60px;title:"Copy as Markdown";run=>{App.act("Copy notes",0);}}
+    if root.marks && App.view=="Bookmarks": Rectangle{x:0;y:56px;width:350px;height:42px;
+        if App.mark-search=="": Txt{x:0;text:App.tr("Search bookmarks");color:App.grey;}
+        TextInput{x:0;width:100%;height:100%;color:white;single-line:true;vertical-alignment:center;text<=>App.mark-search;edited=>{App.act("Mark search",0);}}
+    }
+    if root.marks: Rows{y:root.offset;width:100%;}
+    if root.print-grid: Rectangle{x:0;y:root.offset;width:100%;height:root.bottom - root.offset;
+        for b[i] in App.books: Rectangle{x:mod(i,root.print-cols)*(root.print-size + root.print-gap);y:floor(i/root.print-cols)*root.print-step;width:root.print-size;height:root.print-step;
+            if !root.links: BookTile{x:0;y:0;width:100%;book:b;}
+            if root.links: Rectangle{y:0;width:100%;height:58px;background:#1a1b1e;border-radius:12px;
+                Txt{x:18px;width:parent.width - 44px;text:b.title;font-size:14px;font-weight:600;}
+                Txt{x:parent.width - 24px;text:"›";font-size:19px;}
+                Tap{clicked=>{App.act("Select",b.id);}}
+            }
+        }
+    }
+    grid:=Shelf{visible:!App.reading&&!root.as-list&&!root.marks;y:root.offset;width:100%;items:App.books;single:false;}
+    if root.as-list: BookList{y:root.offset;width:100%;}
+    if App.books.length==0 && (!root.marks || App.rows.length==0): Txt{x:0;y:root.offset;height:25px;text:App.tr(App.reading?(App.view=="Collections"?"Open a book to create a collection on this device.":App.view=="Notebook"?"Your bookmarks and highlights will appear here.":App.grouped?"No matching metadata from Audiobookshelf.":"No books here yet."):"No matching titles or lists in this library.");color:App.grey;}
+
+    if App.more: Pill{y:root.bottom;title:"Show more";run=>{App.act("More",0);}}
+}
+component Preferences inherits Rectangle {
+    // Reserve the same space for English and German. Only a change in
+    // available width or account privileges should wrap the action row.
+    property<length> action-width:App.admin?653px:443px;
+    property<bool> narrow:self.width<action-width + 297px;
+    property<length> start:narrow?172px:118px;
+    property<length> column-size:(self.width - 20px)/2;
+    property<bool> rewind;
+    property<bool> sleep;
+    property<bool> enhance;
+    property<length> extra1:rewind?(App.options[0]==1?192px:48px):0px;
+    property<length> extra2:sleep?(App.options[7]==1?288px:192px):0px;
+    property<length> extra:extra1 + extra2 + (enhance?96px:0px);
+    height:start + 1162px + extra;
+    Rectangle{y:0;width:100%;height:root.start - 20px;border-radius:18px;background:@linear-gradient(115deg,#27392f,#1c2322);border-width:1px;border-color:#ffffff12;
+        Rectangle{x:25px;y:root.narrow?15px:25px;width:48px;height:48px;background:#354d3b;border-radius:24px;
+            Txt{text:App.initial;font-size:20px;font-weight:700;color:App.green;horizontal-alignment:center;}}
+        Txt{x:87px;y:root.narrow?18px:27px;width:root.narrow?parent.width - 117px:actions.x - 101px;height:20px;text:App.account;font-size:17px;font-weight:700;}
+        Txt{x:87px;y:root.narrow?41px:50px;width:root.narrow?parent.width - 117px:actions.x - 101px;height:21px;text:App.prefs[0].hint;color:App.grey;}
+        actions:=Rectangle{x:root.narrow?20px:parent.width - self.width - 25px;y:root.narrow?86px:29px;width:min(parent.width - 40px,root.action-width);height:40px;
+            property<length> gap:root.narrow?7px:14px;
+            property<length> unit:(self.width - (App.admin?3:2)*self.gap)/(App.admin?611:415);
+            lang:=SelectBox{x:0;width:parent.unit*136;round:true;glyph:@image-url("assets/Globe.svg");choices:["English","Deutsch"];label:App.german?"Deutsch":"English";choose(i)=>{if((i==1)!=App.german){App.act("Preference",1);}}}
+            about:=Pill{x:lang.width + parent.gap;width:parent.unit*151;title:"About Sonora";with-icon:true;glyph:@image-url("assets/Info.svg");run=>{App.act("About Sonora",-1);}}
+            if App.admin: Pill{x:about.x + about.width + parent.gap;width:parent.unit*196;title:"Server management";with-icon:true;glyph:@image-url("assets/ShieldCheck.svg");run=>{App.act("Preference",18);}}
+            Pill{x:parent.width - self.width;width:parent.unit*128;inset:self.width<125px?10px:20px;title:"Sign out";with-icon:true;glyph:@image-url("assets/LogOut.svg");run=>{App.act("Preference",0);}}
+        }
+    }
+    PanelBox{x:0;y:root.start;width:root.column-size;height:639px + root.extra;title:"Playback";glyph:@image-url("assets/AudioLines.svg");
+        Rectangle{x:25px;y:70px;width:parent.width - 50px;height:544px + root.extra;
+            Txt{x:0;y:0;height:16px;text:App.tr("Audio output") + (App.no-device?" · "+App.tr("Device unavailable. Using Windows default."):"");font-weight:550;}
+            SelectBox{x:0;y:24px;width:100%;label:App.prefs[3].hint=="System default"?"Windows default":App.prefs[3].hint;audio:true;choices:App.outputs;choose(i)=>{App.act("Choose output",i);}}
+            SpeedPanel{x:0;y:82px;width:100%;}
+            for label[i] in ["Skip back","Skip forward"]: Rectangle{x:i*(self.width + 14px);width:(parent.width - 14px)/2;y:215px;height:66px;
+                Txt{x:0;y:0;height:16px;text:App.tr(label);font-weight:550;}
+                SelectBox{x:0;y:24px;width:100%;label:(i==0?App.backward:App.forward)+" "+App.tr("seconds");choices:["5 seconds","10 seconds","15 seconds","20 seconds","30 seconds","45 seconds","60 seconds"];choose(j)=>{App.act(label,[5,10,15,20,30,45,60][j]);}}
+            }
+            for idx[i] in [4,5]: SwitchRow{x:0;y:295px + i*48px;width:100%;label:App.prefs[idx].title;checked:App.prefs[idx].more=="On";run=>{App.act("Preference",idx);}}
+            Fold{x:0;y:391px;width:100%;label:"Smart rewind";run=>{root.rewind=!root.rewind;}}
+            if root.rewind: SwitchRow{x:0;y:442px;width:100%;label:"Rewind when resuming";checked:App.options[0]==1;run=>{App.act("Option",0);}}
+            if root.rewind && App.options[0]==1: Rectangle{x:0;y:490px;width:100%;height:144px;
+                for label[i] in ["Paused for 30s – 5m","5 minutes – 1 hour","Over an hour"]: SecondsOption{x:0;y:i*48px;width:100%;idx:i + 1;label:label;}
+            }
+            Fold{x:0;y:442px + root.extra1;width:100%;label:"Sleep timer";run=>{root.sleep=!root.sleep;}}
+            if root.sleep: Rectangle{x:0;y:493px + root.extra1;width:100%;height:root.extra2;
+                Txt{x:0;y:0;height:48px;text:App.tr("Default minutes");font-size:14px;}
+                Rectangle{x:parent.width - 104px;y:5px;width:104px;height:38px;background:#232428;border-radius:10px;
+                    TextInput{single-line:true;width:100%;height:100%;input-type:number;color:white;vertical-alignment:center;horizontal-alignment:center;text:App.options[4];edited=>{if(self.text.to-float()>=1 && self.text.to-float()<=180){App.act("Option",4000 + round(self.text.to-float()));}}}}
+                SecondsOption{x:0;y:48px;width:100%;label:"Fade out";idx:5;}
+                for label[i] in ["Restart if resumed within 90s","Start automatically at bedtime"]: SwitchRow{x:0;y:96px + i*48px;width:100%;label:label;checked:App.options[6 + i]==1;run=>{App.act("Option",(i + 6)*1000);}}
+                if App.options[7]==1: Rectangle{x:0;y:192px;width:100%;height:96px;
+                    for name[i] in ["From","Until"]: NumberOption{x:0;y:i*48px;width:100%;label:name;idx:8 + i;unit:":00";numbers:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23];choices:["0:00","1:00","2:00","3:00","4:00","5:00","6:00","7:00","8:00","9:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00","22:00","23:00"];}
+                }
+            }
+            Fold{x:0;y:493px + root.extra1 + root.extra2;width:100%;label:"Audio enhancements";run=>{root.enhance=!root.enhance;}}
+            if root.enhance: SwitchRow{x:0;y:544px + root.extra1 + root.extra2;width:100%;label:"Voice clarity";checked:App.options[10]==1;run=>{App.act("Option",10000);}}
+            if root.enhance: NumberOption{x:0;y:592px + root.extra1 + root.extra2;width:100%;idx:11;label:"Volume boost";unit:" dB";numbers:[0,2,4,6,9];choices:["0 dB","2 dB","4 dB","6 dB","9 dB"];}
+        }
+    }
+    PanelBox{x:root.column-size + 20px;y:root.start;width:root.column-size;height:303px + rules.height + (rules.width<308px?44px:0px);title:"Downloads";glyph:@image-url("assets/ArrowDownToLine.svg");
+        Txt{x:parent.width - 163px;y:27px;height:19px;width:138px;text:App.tr("View downloads");font-weight:700;font-size:12px;color:App.grey;horizontal-alignment:right;Tap{clicked=>{App.act("Downloads",-1);}}}
+        rules:=DownloadRules{x:25px;y:70px;width:parent.width - 50px;}
+        Rectangle{x:25px;y:90px + rules.height;width:parent.width - 50px;height:176px;
+            Rectangle{y:0;width:100%;height:1px;background:#ffffff11;}
+            Txt{x:0;y:21px;height:20px;text:App.tr("Download folder");font-size:16px;font-weight:700;}
+            Rectangle{x:0;y:53px;height:39px;width:100%;border-radius:8px;background:#ffffff09;
+                Image{x:10px;width:19px;height:19px;source:@image-url("assets/FolderOpen.svg");colorize:App.green;}
+                Txt{x:37px;width:parent.width - 48px;text:App.prefs[11].hint;font-size:12px;}}
+            Txt{x:0;y:104px;height:21px;text:App.storage;color:App.grey;}
+            change-folder:=Pill{x:0;y:140px;width:parent.width<308px?parent.width:130px;height:36px;title:"Change folder";run=>{App.act("Preference",11);}}
+            Pill{x:parent.width<308px?0px:change-folder.width + 8px;y:parent.width<308px?184px:140px;width:parent.width<308px?parent.width:min(194px,parent.width - self.x);height:36px;title:"Restore default";run=>{App.act("Default folder",0);}}
+        }
+    }
+    PanelBox{x:0;y:root.start + 659px + root.extra;width:root.column-size;height:267px;title:"Keyboard shortcuts";glyph:@image-url("assets/Keyboard.svg");
+        for label[i] in ["Play or pause","Skip back or forward","Search library","Close or go back"]: Rectangle{x:25px;y:70px + i*43px;height:43px;width:parent.width - 50px;
+            Txt{x:0;text:App.tr(label);color:App.grey;}
+            Txt{x:parent.width - 85px;width:85px;horizontal-alignment:right;text:["Space","←    →","Ctrl    K","Esc"][i];}
+        }
+    }
+    PanelBox{x:0;y:root.start + 946px + root.extra;width:root.column-size;height:216px;title:"Updates";glyph:@image-url("assets/RefreshCw.svg");
+        Txt{x:parent.width - 96px;y:26px;height:20px;text:"v"+App.prefs[18].hint;color:App.grey;}
+        SwitchRow{x:25px;y:75px;width:parent.width - 50px;label:"Check GitHub at startup";square:true;checked:App.prefs[17].more=="On";run=>{App.act("Preference",17);}}
+        Pill{x:25px;y:116px;width:158px;height:42px;title:"Check now";run=>{App.act("Preference",19);}}
+    }
+}
+component Activity inherits Rectangle {
+    property<int> selected:-1;
+    property<bool> review;
+    property<bool> wide:root.width>=800px && App.sessions.length>0;
+    property<bool> all-sessions;
+    property<int> day:364;
+    height:history.y + history.height + 45px;
+    Image{x:0;y:0;width:19px;height:19px;source:@image-url("assets/Headphones.svg");colorize:App.green;}
+    Txt{x:27px;y:0;height:19px;text:App.account;color:App.green;font-weight:600;}
+    Txt{x:0;y:32px;height:38px;text:App.tr("Statistics");font-size:34px;font-weight:700;letter-spacing:-1.6px;}
+    yearly:=Rectangle{y:94px;width:100%;height:root.review?App.year-fields.length>0?82px + ceil(App.year-fields.length/3)*59px:110px:58px;background:#1a1b1e;border-radius:16px;border-color:#ffffff12;border-width:1px;
+        Image{x:19px;y:20px;width:19px;height:19px;source:@image-url("assets/CalendarDays.svg");colorize:App.green;}
+        Txt{x:50px;y:19px;height:20px;text:App.tr("Year in review")+" · "+App.year;font-weight:700;}
+        Image{x:parent.width - 39px;y:20px;width:19px;height:19px;source:@image-url("assets/ChevronDown.svg");colorize:white;}
+        if root.review && App.year-fields.length==0: Txt{x:19px;y:62px;height:25px;text:App.tr(App.annual);color:App.grey;}
+        if root.review: Rectangle{y:60px;width:100%;height:parent.height - 60px;
+            for field[i] in App.year-fields: Rectangle{x:18px + mod(i,3)*self.width;y:floor(i/3)*59px;width:(parent.width - 36px)/3;height:59px;
+                Txt{x:0;y:4px;width:100%;text:App.tr(field.title);color:App.grey;}
+                Txt{x:0;y:25px;width:parent.width - 10px;text:field.more;font-weight:650;font-size:16px;}
+            }
+        }
+        Tap{height:58px;y:0;clicked=>{root.review=!root.review;if(root.review){App.act("Year review",0);}}}
+    }
+    for name[i] in ["Items listened to","Days listened","Minutes listened"]: Rectangle{y:yearly.y + yearly.height;width:parent.width/3;x:i*self.width;height:117px;
+        Txt{y:25px;width:100%;height:46px;font-size:38px;font-weight:700;text:App.totals[i];horizontal-alignment:center;}
+        Txt{y:76px;width:100%;height:18px;text:App.tr(name);horizontal-alignment:center;color:App.grey;}
+    }
+    chart:=Rectangle{x:0;y:yearly.y + yearly.height + 117px;width:root.wide?(root.width - 18px)*1.2/2.2:root.width;height:404px;background:@linear-gradient(115deg,#20322c,#191a1d);border-radius:18px;border-width:1px;border-color:#ffffff14;
+        Txt{x:31px;y:25px;height:44px;text:App.tr("Listening time");font-size:14px;font-weight:700;}
+        SelectBox{x:parent.width - 156px;y:31px;width:125px;height:32px;border-radius:18px;choices:["Last 7 days","Last 30 days"];label:self.choices[App.activity.length==7?0:1];choose(i)=>{if((i==0)!=(App.activity.length==7)){App.act("Period",0);}}}
+        Txt{x:31px;y:69px;height:59px;text:App.period;font-size:48px;font-weight:700;letter-spacing:-2px;}
+        Txt{x:parent.width - 200px;y:89px;height:25px;text:root.selected>=0 && root.selected<App.day-labels.length?App.day-labels[root.selected]:"";color:App.grey;}
+        for v[i] in App.activity: Rectangle{
+            property<length> step:(chart.width - 44px)/max(1,App.activity.length);
+            x:31px + self.step*i;y:152px;width:self.step - min(19px,self.step*0.16);height:142px;border-radius:8px;background:day.has-hover?#ffffff16:transparent;
+            Rectangle{y:parent.height - self.height;width:min(48px,parent.width*0.75);height:max(3px,v*142px);border-radius:6px;background:@linear-gradient(180deg,App.green,#86b958);}
+            Txt{width:100%;y:152px;height:12px;font-size:10px;font-weight:700;text:App.activity.length==7?App.week-days[i]:"";color:App.grey;horizontal-alignment:center;}
+            day:=TouchArea{changed has-hover=>{if(self.has-hover){root.selected=i;}else if(root.selected==i){root.selected=-1;}}}
+        }
+        for item[i] in App.metrics: Txt{property<int> cols:chart.width<650px?2:4;x:20px + self.width*mod(i,self.cols);y:332px + floor(i/self.cols)*26px;width:(chart.width - 40px)/self.cols;height:26px;text:App.tr(item.title)+"   "+item.more;horizontal-alignment:center;color:#ced0d5;}
+    }
+    sessions:=Rectangle{visible:App.sessions.length>0;x:root.wide?chart.width + 18px:0px;y:chart.y + (root.wide?0px:chart.height + 18px);
+        width:parent.width - self.x;height:App.sessions.length==0?0px:84px + min(root.all-sessions?10:5,App.sessions.length)*60px;
+        background:#1a1b1e;border-radius:18px;border-color:#ffffff12;border-width:1px;
+        Txt{x:24px;y:24px;height:21px;text:App.tr("Recent sessions");font-weight:700;font-size:14px;}
+        if App.sessions.length>5: Txt{x:parent.width - 112px;y:24px;width:90px;height:21px;text:App.tr(root.all-sessions?"Show less":"Show all");color:App.green;horizontal-alignment:right;Tap{clicked=>{root.all-sessions=!root.all-sessions;}}}
+        for entry[i] in App.sessions: Rectangle{visible:i<5 || root.all-sessions;y:62px + i*60px;width:parent.width - 48px;height:60px;
+            Rectangle{y:0;width:100%;height:1px;background:#ffffff12;}
+            Txt{x:0;y:10px;width:parent.width - 70px;height:18px;text:entry.title;font-size:14px;}
+            Txt{x:0;y:32px;height:17px;text:entry.hint;font-size:12px;color:App.grey;}
+            Txt{x:parent.width - 70px;width:70px;text:entry.more;font-weight:650;horizontal-alignment:right;}
+        }
+    }
+    heat:=Rectangle{x:0;y:max(chart.y + chart.height,sessions.visible?sessions.y + sessions.height:0px) + 18px;
+        width:100%;height:110px + 7*self.step;property<length> step:(self.width - 50px)/53;
+        background:#1a1b1e;border-radius:18px;border-color:#ffffff12;border-width:1px;
+        Txt{x:24px;y:20px;height:21px;font-weight:700;font-size:14px;text:App.tr("Last 365 days")+" · "+App.active-days+" "+App.tr("active");}
+        for date[i] in App.calendar: Rectangle{
+            x:25px + floor((App.start-day + i)/7)*heat.step;y:60px + mod(App.start-day + i,7)*heat.step;
+            width:heat.step - 3px;height:self.width;border-radius:3px;
+            background:date.value>0?rgba(187,255,104,min(1,0.24 + date.value/7200)):#ffffff0d;
+            border-width:over.has-hover||root.day==i?1px:0px;border-color:white;
+            over:=Tap{clicked=>{root.day=i;calendar-keys.focus();}}
+        }
+        calendar-keys:=FocusScope{key-pressed(e)=>{
+            if(e.text==Key.LeftArrow){root.day=max(0,root.day - 7);return accept;}
+            if(e.text==Key.RightArrow){root.day=min(364,root.day + 7);return accept;}
+            if(e.text==Key.UpArrow){root.day=max(0,root.day - 1);return accept;}
+            if(e.text==Key.DownArrow){root.day=min(364,root.day + 1);return accept;}
+            return reject;
+        }}
+        Txt{x:24px;y:parent.height - 40px;height:18px;color:App.grey;text:App.calendar[root.day].title;}
+    }
+    Txt{x:0;y:heat.y + heat.height + 24px;height:30px;text:App.tr("Most listened · All time");font-weight:700;font-size:22px;}
+    if App.rows.length==0: Txt{x:0;y:history.y;height:21px;text:App.tr("No listening sessions yet.");color:App.grey;}
+    history:=Rows{x:0;y:heat.y + heat.height + 67px;width:100%;}
+
+}
+export component Sonora inherits Window {
+    title:"Sonora";icon:@image-url("../public/sonora.svg");
+    preferred-width:1380px;preferred-height:840px;
+    min-width:App.mini?640px:940px;min-height:App.mini?64px:620px;background:#111214;
+    default-font-family:"Inter Variable";default-font-size:14px;
+    property<length> bar:self.height<=790px?65px:80px;
+    property<length> side:clamp(self.width*0.17,192px,265px);
+    property<length> pad:clamp(self.width*0.03,22px,55px);
+    property<bool> aside:App.panel!=""&&App.panel!="Menu"&&App.panel!="Book details"&&!App.mini;
+    property<bool> downloads:App.view=="Downloads"&&App.query==""&&!App.reading&&App.live;
+    property<bool> admin-page:App.view=="Server management"&&App.query==""&&App.admin;
+    property<bool> about:App.view=="About Sonora"&&App.query=="";
+    property<bool> preferences:App.live&&App.view=="Settings"&&App.query==""&&App.rows.length>=19;
+    property<bool> statistics:App.live&&App.view=="Statistics"&&App.query=="";
+    property<bool> home:!App.reading&&App.status==""&& App.hero.title!="" && App.query==""&&(App.view=="Home"||App.view=="Books"||App.view=="Details");
+    property<bool> reading-home:App.reading&&App.status==""&&App.view=="Home"&&App.query=="";
+    property<bool> normal:!App.reading&&App.status==""&& App.view=="Home"&&App.query=="";
+    callback keyboard(string);
+    forward-focus:keys;
+    keys:=FocusScope{
+        key-pressed(e)=>{
+            if(!App.mini && e.modifiers.control && e.text=="k"){search.focus();return accept;}
+            if(e.text==Key.Escape){root.keyboard("Escape");self.focus();return accept;}
+            if(App.login||search.has-focus){return reject;}
+            if(e.text==" "){App.act("Play",-1);return accept;}
+            if(e.text==Key.LeftArrow){App.act("Skip",-App.backward);return accept;}
+            if(e.text==Key.RightArrow){App.act("Skip",App.forward);return accept;}
+            return reject;
+        }
+    Sidebar{visible:!App.mini;x:0;y:0;width:root.side;height:root.height - 64px;}
+    Rectangle{visible:!App.mini;x:root.side;y:0;width:parent.width - self.x - (root.aside&&root.width>1180px?315px:0px);height:parent.height - 64px;background:@linear-gradient(180deg,#191b1e,#121316 55%);
+        Rectangle{y:0;height:root.bar;width:100%;
+            Icon{x:root.pad;glyph:@image-url("assets/ChevronLeft.svg");size:16px;run=>{root.keyboard("Escape");}}
+            Rectangle{x:root.pad + 45px;width:min(420px,parent.width - 410px);height:42px;border-radius:21px;background:#28292d;border-width:1px;border-color:search.has-focus?#777:#ffffff10;
+                Image{x:15px;width:19px;height:19px;source:@image-url("assets/Search.svg");colorize:App.grey;}
+                if App.query=="": Txt{x:44px;text:App.tr(App.reading?"Search books, authors, series…":"Search titles, authors, series…");width:parent.width - 109px;color:#81848b;}
+                search:=TextInput{x:44px;width:parent.width - 107px;height:100%;vertical-alignment:center;text<=>App.query;color:white;font-size:13px;single-line:true;
+                    edited=>{App.act("Search",-1);}accepted=>{keys.focus();}}
+                if App.query=="": Rectangle{x:parent.width - 58px;width:42px;height:22px;border-width:1px;border-color:#ffffff20;border-radius:4px;Txt{text:"Ctrl K";font-size:11px;color:App.grey;horizontal-alignment:center;} Tap{clicked=>{search.focus();}}}
+                if App.query!="": Icon{x:parent.width - 44px;glyph:@image-url("assets/X.svg");run=>{App.query="";App.act("Search",-1);keys.focus();}}
+            }
+            Icon{x:parent.width - root.pad - 80px;glyph:@image-url("assets/Minimize2.svg");run=>{App.act("Mini",0);}}
+
+            Icon{x:parent.width - root.pad - 125px;glyph:@image-url("assets/RefreshCw.svg");run=>{App.act("Refresh",0);}}
+            Icon{x:parent.width - root.pad - 35px;glyph:@image-url("assets/Settings2.svg");run=>{App.act("Settings",0);}}
+        }
+        area:=Flickable{
+            y:root.bar;width:100%;height:parent.height - root.bar;
+            content-width:self.width;content-height:max(self.height,content.height + 35px);
+            content:=Rectangle{x:root.pad;y:5px;width:area.width - root.pad*2;
+                property<bool> library:!root.reading-home&&!root.downloads&&!root.about&&!root.admin-page&&!root.preferences&&!root.home&&!root.statistics&&!root.normal&&App.status=="";
+                height:root.reading-home?hub.height:root.downloads?saved.height:root.admin-page?admin-ui.height:root.about?about-ui.height:root.preferences?pref.height + 70px:root.statistics?stats.height + 15px:root.home?(root.normal?alpha.y + alpha.height:hero.height + details.height + 30px):self.library?catalog.height:100px;
+                hero:=Hero{visible:root.home;y:0;width:100%;book:App.hero;}
+                first:=Shelf{visible:root.normal&&App.recent.length>0;y:hero.height + 26px;width:100%;items:App.recent;label:App.reading?"Continue reading":"In progress";}
+                latest:=Shelf{visible:root.normal&&App.added.length>0;y:first.y + (first.visible?first.height + 26px:0px);width:100%;items:App.added;label:"Recently added";}
+                alpha:=Shelf{visible:root.normal&&App.alphabetical.length>0;y:latest.y + latest.height + 26px;width:100%;items:App.alphabetical;label:"From your library";}
+                details:=DetailInfo{visible:root.home&&!root.normal;y:hero.height + 20px;width:100%;}
+                hub:=BookHome{visible:root.reading-home;y:0;width:100%;}
+                saved:=DownloadsPage{visible:root.downloads;y:0;width:100%;}
+                admin-ui:=AdminPage{visible:root.admin-page;y:0;width:100%;}
+                about-ui:=AboutPage{width:min(parent.width,820px);visible:root.about;y:0;}
+                catalog:=LibraryPage{visible:content.library;y:0;width:100%;}
+                if root.preferences: Txt{x:0;y:0;height:38px;text:App.tr(App.view);font-weight:700;font-size:34px;letter-spacing:-1.6px;}
+                pref:=Preferences{visible:root.preferences;y:62px;width:100%;}
+                stats:=Activity{x:0;visible:root.statistics;y:0;width:min(parent.width,1000px);}
+                if App.status!="": Txt{x:0;y:0;height:48px;text:App.status;color:App.grey;}
+                if (root.normal && !root.home)||(root.reading-home && App.added.length==0): Txt{x:0;y:0;height:30px;text:App.tr(App.reading?"No books found.":"This library is empty.");color:App.grey;}
+            }
+        }
+        if area.content-height>area.height: Rectangle{x:parent.width - 8px;y:root.bar + (-area.content-y / area.content-height)*area.height;width:6px;height:area.height*area.height/area.content-height;background:#44454b;border-radius:3px;}
+    }
+    Transport{width:100%;height:64px;y:App.mini?(parent.height - 64px)/2:parent.height - 64px;}
+    if App.panel=="Menu" && !App.mini: Rectangle{
+        Tap{clicked=>{App.act("Close",0);}}
+        Rectangle{
+            width:313px;height:App.overlay.length * 38px + 18px;
+            x:clamp(App.menu-left,6px,parent.width - self.width - 6px);
+            y:clamp(App.menu-top,6px,parent.height - self.height - 6px);
+            background:#242628;border-radius:12px;border-width:1px;border-color:#ffffff20;
+            drop-shadow-color:#0009;drop-shadow-offset-y:12px;drop-shadow-blur:40px;
+            for item[i] in App.overlay: Rectangle{
+                x:7px;y:7px + i*38px;width:parent.width - 14px;height:37px;border-radius:7px;
+                background:hit.has-hover && i>0?#ffffff12:transparent;
+                if i==0: Rectangle{height:1px;y:36px;width:100%;background:#ffffff18;}
+                if i>0: Image{x:12px;width:17px;height:17px;colorize:hit.has-hover?App.green:white;source:item.value==11?@image-url("assets/Info.svg"):item.value==6?@image-url("assets/EyeOff.svg"):item.value==7?@image-url("assets/RotateCcw.svg"):item.value==5?@image-url("assets/CircleCheck.svg"):item.value==4?@image-url("assets/Heart.svg"):item.value==3?@image-url("assets/ListPlus.svg"):item.value==2?@image-url("assets/ListOrdered.svg"):@image-url("assets/ArrowDownToLine.svg");}
+                Txt{x:i==0?12px:42px;width:parent.width - self.x - 12px;text:i==0?item.title:App.tr(item.title);font-size:i==0?13px:14px;font-weight:i==0?700:550;color:i==0?#c1c6cd:hit.has-hover?App.green:white;}
+                hit:=Tap{enabled:i>0;clicked=>{App.act("Select",item.value);}}
+            }
+        }
+    }
+    if App.panel=="Book details": BookDialog{}
+    if root.aside: Rectangle{x:parent.width - 315px;y:0;width:315px;height:parent.height - 64px;
+        Rectangle{x:parent.width - self.width;width:315px;height:100%;background:#191a1d;
+            TouchArea{}
+            Txt{x:24px;y:26px;height:34px;width:parent.width - 84px;text:App.tr(App.panel);font-weight:700;font-size:22px;}
+            Icon{x:parent.width - 60px;y:24px;glyph:@image-url("assets/X.svg");run=>{App.act("Close",0);}}
+            if App.panel=="Edit bookmark"||App.panel=="Bookmarks": Field{x:24px;y:72px;width:parent.width - 48px;label:App.panel=="Bookmarks"?"Bookmark name":"Rename bookmark";value<=>App.note;}
+            if App.panel=="Queue" && App.overlay.length==0: Text{x:24px;y:76px;width:267px;wrap:word-wrap;text:App.tr("Add a title or use Play all to build your queue.");color:App.grey;}
+            if App.panel=="Playback speed": SpeedPanel{x:24px;y:85px;width:267px;}
+            if App.panel=="Sleep timer": SleepPanel{x:24px;y:85px;width:267px;height:parent.height - 85px;}
+            Flickable{visible:App.panel!="Playback speed"&&App.panel!="Sleep timer";x:16px;y:App.panel=="Edit bookmark"||App.panel=="Bookmarks"?152px:78px;width:parent.width - 32px;height:parent.height - self.y - 8px;content-width:self.width;content-height:max(self.height,rr.height);rr:=Rows{entries:App.overlay;y:0;width:100%;}}
+        }
+    }
+    if App.login: Rectangle{
+        background:#151619;TouchArea{}
+        Rectangle{x:0;y:0;width:50%;height:100%;clip:true;background:@linear-gradient(210deg,#253831,#111915 55%,#526946);
+            Image{x:parent.width*0.12;y:parent.height*0.07;width:34px;height:34px;source:@image-url("../public/sonora.svg");}
+            Txt{x:parent.width*0.12 + 44px;y:parent.height*0.07;height:34px;text:"Sonora";font-size:24px;font-weight:700;letter-spacing:-0.8px;}
+            Rectangle{x:parent.width*0.12;y:parent.height*0.25;width:parent.width*0.8;height:270px;
+                property<length> size:clamp(root.width*0.054,48px,86px);
+                Txt{x:0;y:0;height:17px;text:App.tr("YOUR AUDIOBOOKSHELF PLAYER");color:App.green;font-weight:700;letter-spacing:1.55px;font-size:10px;}
+                for line[i] in ["Find your place.","Press play."]: Txt{x:0;y:39px + i*parent.size*1.03;height:parent.size*1.03;width:100%;text:App.tr(line);color:i==1?App.green:white;font-size:parent.size;font-weight:700;letter-spacing:parent.size * -0.065;}
+                Text{x:0;y:61px + parent.size*2.06;width:340px;wrap:word-wrap;text:App.tr("Books, podcasts and playlists, all in one place.");color:#c3ceca;font-size:17px;}
+            }
+            Image{y:parent.height*0.82 - 150px;width:100%;height:300px;source:@image-url("assets/Welcome.svg");image-fit:fill;}
+        }
+        Rectangle{x:parent.width*0.75 - self.width/2;width:min(parent.width*0.4,380px);height:494px;
+            Txt{x:0;y:0;height:34px;text:App.tr("Connect to your server");font-size:28px;letter-spacing:-1px;font-weight:700;}
+            Txt{x:0;y:42px;height:22px;text:App.tr("Sign in with your Audiobookshelf account.");font-size:14px;color:App.grey;}
+            Field{x:0;y:90px;width:100%;label:"Server URL";value<=>App.server;}
+            Field{x:0;y:178px;width:100%;label:"Username";value<=>App.username;}
+            Field{x:0;y:266px;width:100%;label:"Password";value<=>App.password;secret:true;}
+            SwitchRow{x:0;y:352px;width:100%;label:"Remember me on this device";square:true;checked:App.remember;run=>{App.remember=!App.remember;}}
+            Rectangle{x:0;y:394px;width:100%;height:45px;border-radius:23px;background:submit.has-hover?#d5ff9f:App.green;
+                Txt{width:100%;horizontal-alignment:center;text:App.tr("Sign in")+"   →";color:#111;font-weight:650;}
+                submit:=Tap{clicked=>{App.act("Login",0);}}
+            }
+            Txt{x:0;y:449px;width:100%;height:45px;horizontal-alignment:center;text:App.tr("Explore the sample library");font-size:14px;Tap{clicked=>{App.act("Sample",0);}}}
+            Txt{x:0;y:498px;width:100%;height:52px;wrap:word-wrap;text:App.status;color:#ffad98;}
+        }
+    }
+    if App.artwork: Rectangle{y:0;width:100%;height:parent.height - 64px;background:#101113f8;
+        Tap{clicked=>{App.artwork=false;}}
+        Icon{x:parent.width - 66px;y:24px;width:42px;glyph:@image-url("assets/X.svg");run=>{App.artwork=false;}}
+        cover:=Cover{y:32px;width:min(root.width*0.84,parent.height - 142px);book:App.current;badge:false;}
+        Txt{y:cover.height + 53px;height:28px;width:82%;text:App.current.title;horizontal-alignment:center;font-size:22px;font-weight:700;}
+        Txt{y:cover.height + 85px;height:22px;width:82%;text:App.current.author;horizontal-alignment:center;font-size:14px;color:App.grey;}
+    }
+    if App.message!="": Rectangle{y:parent.height - 131px;width:min(parent.width - 48px,msg.preferred-width + (App.undo?120px:36px));height:47px;border-radius:12px;background:#34353b;msg:=Txt{x:15px;width:parent.width - (App.undo?110px:30px);text:App.tr(App.message);font-size:14px;}Tap{clicked=>{App.message="";App.undo=false;}}if App.undo: Txt{x:parent.width - 90px;width:80px;text:App.tr("Undo");font-weight:700;color:App.green;Tap{clicked=>{App.act("Undo",0);}}}}
+    }
+    public function reset-scroll(){ area.content-y=0px; }
+    if App.tip!="": Rectangle{x:clamp(App.tip-x - self.width/2,4px,root.width - self.width - 4px);y:max(4px,App.tip-y - 35px);width:caption.preferred-width + 16px;height:26px;background:#28292d;border-width:1px;border-color:#ffffff32;border-radius:4px;
+        caption:=Txt{x:8px;font-size:12px;text:App.tip;}
+    }
+}

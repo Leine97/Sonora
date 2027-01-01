@@ -1,6 +1,6 @@
 {
   "name": "sonora",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Windows and Android player for Audiobookshelf",
   "main": "index.js",
   "scripts": {

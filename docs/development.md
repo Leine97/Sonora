@@ -4,17 +4,19 @@ Use Windows x64 with the Rust MSVC toolchain, Visual Studio C++ build tools, Web
 
 Build the audio decoder once before the first Windows build and again after clearing `src-tauri/target`. In Ubuntu on WSL install `build-essential curl xz-utils nasm gcc-mingw-w64-x86-64-posix`. From the repository root run `wsl bash scripts/build-audio.sh`. This checks the source archive hash and builds `src-tauri/target/audio/ffmpeg.exe`. The app embeds this executable, so users do not need WSL or a separate FFmpeg installation. For distribution, include the matching FFmpeg source archive and build script with the release sources.
 
-From the repository root run the following commands.
+Install Chrome and Python with FontTools and Brotli. From the repository root, build the [native Windows player](../native/README.md) and its NSIS installer with PowerShell 7.
 
 ```powershell
 npm ci
-npm run tauri dev
+python -m pip install fonttools brotli
+./scripts/build.ps1 windows
+cargo test --locked --release --manifest-path native/Cargo.toml
 ```
 
-Stop the development server before building the app and running the tests.
+The remaining commands exercise shared code and the web interface used by Android and the legacy Windows test harness.
 
 ```powershell
-./scripts/build.ps1 windows
+npm run build
 cargo test --release --manifest-path src-tauri/Cargo.toml
 node tests/layout.mjs
 node tests/account-layout.mjs
