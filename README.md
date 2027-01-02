@@ -22,8 +22,6 @@ Choose a file from the [latest release](https://github.com/Leine97/Sonora/releas
 
 Sign in with your Audiobookshelf server address and local account, or choose **Explore the sample library** to try Sonora without a server.
 
-Upgrading from Windows 0.7.0 or earlier? The new native app keeps its own profile. You may need to sign in again, set your preferences and download offline books again. Synced listening progress stays on your Audiobookshelf server.
-
 Sonora checks GitHub for updates at startup. You can dismiss an update or turn off checks in **Settings → Updates**. On Windows, only the ebook reader requires [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). Windows may warn you about the unsigned installer and portable app.
 
 ## Development
