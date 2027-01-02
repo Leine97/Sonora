@@ -68,6 +68,8 @@ pub struct Catalog {
 }
 pub enum Event {
     Update(String),
+    UpdateProgress(u32),
+    UpdateFailed(String),
     Exit,
     Playlist(String, String),
     Notice(String),

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.8.3](https://github.com/Leine97/Sonora/releases/tag/v0.8.3)
+
+- Restored the floating Windows update prompt with download progress and dismissal controls.
+
 ## [0.8.2](https://github.com/Leine97/Sonora/releases/tag/v0.8.2)
 
 - Fixed a freeze that could stop page turns and chapter links from working after tapping across an EPUB chapter boundary.

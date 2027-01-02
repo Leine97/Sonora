@@ -492,10 +492,16 @@ async fn work(
                 Action::Update(v) => {
                     let tx = tx.clone();
                     tokio::spawn(async move {
-                        let _ = tx.send(match crate::updates::install(&v).await {
-                            Ok(()) => Event::Exit,
-                            Err(e) => Event::Notice(e),
-                        });
+                        let _ = tx.send(
+                            match crate::updates::install(&v, |percent| {
+                                let _ = tx.send(Event::UpdateProgress(percent));
+                            })
+                            .await
+                            {
+                                Ok(()) => Event::Exit,
+                                Err(e) => Event::UpdateFailed(e),
+                            },
+                        );
                     });
                 }
                 Action::AdminOverview => {

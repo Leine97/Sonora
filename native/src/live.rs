@@ -24,7 +24,6 @@ struct Page {
 struct Browser {
     data: Catalog,
     angled: HashMap<(usize, bool), Image>,
-    update: String,
     player: Player,
     worker: Option<std::thread::JoinHandle<()>>,
     controls: Option<ControlsState>,
@@ -232,7 +231,6 @@ impl Browser {
             data: Default::default(),
             review: None,
             angled: Default::default(),
-            update: String::new(),
             player: Player::new(bus),
             worker: Some(worker),
             controls: None,
@@ -324,9 +322,26 @@ impl Browser {
                     a.set_status(s.into());
                 }
                 Event::Update(v) => {
-                    self.update = v;
-                    self.panel = "Update available".into();
-                    changed = true
+                    if a.get_update_progress() < 0 {
+                        a.set_update_version(v.into());
+                        a.set_update_error("".into());
+                    }
+                }
+                Event::UpdateProgress(n) => a.set_update_progress(n as i32),
+                Event::UpdateFailed(error) => {
+                    a.set_update_progress(-1);
+                    a.set_update_error(
+                        match error.as_str() {
+                            "Verification failed" => {
+                                "Update verification failed. Nothing was installed."
+                            }
+                            "Cannot replace" | "Update storage unavailable" => {
+                                "Check free space and folder permissions, then try again."
+                            }
+                            _ => "Download failed. Please try again.",
+                        }
+                        .into(),
+                    );
                 }
                 Event::Exit => {
                     let _ = slint::quit_event_loop();
@@ -1652,6 +1667,23 @@ impl Browser {
     fn act(&mut self, ui: &Sonora, what: &str, id: i32) {
         let a = ui.global::<App>();
         let i = id as usize;
+        if matches!(what, "Dismiss update" | "Install update") {
+            let version = a.get_update_version();
+            if version.is_empty() || a.get_update_progress() >= 0 {
+                return;
+            }
+            if what == "Dismiss update" {
+                a.set_update_version("".into());
+            } else {
+                crate::placement::save(ui);
+                self.player.pause(&self.data);
+                match self.send(Action::Update(version.to_string())) {
+                    Ok(()) => a.set_update_progress(0),
+                    Err(error) => a.set_update_error(error.into()),
+                }
+            }
+            return;
+        }
         // Never start playback or mutate stale server state before reconciliation.
         if self.refreshing
             && !(what == "Select" && a.get_grouped() && self.panel.is_empty())
@@ -1942,6 +1974,30 @@ fn smoke(ui: &Sonora, path: PathBuf) -> std::result::Result<(), slint::PlatformE
     app.render(ui);
     assert_eq!(a.get_recent().row_count(), 3);
     snap("native-home");
+    let (updates, events) = std::sync::mpsc::channel();
+    let original_events = std::mem::replace(&mut app.events, events);
+    let panel = a.get_panel();
+    updates.send(Event::Update("1.2.3".into())).unwrap();
+    app.tick(ui);
+    assert_eq!(a.get_panel(), panel);
+    assert_eq!(a.get_update_version(), "1.2.3");
+    snap("native-update");
+    updates.send(Event::UpdateProgress(47)).unwrap();
+    app.tick(ui);
+    app.act(ui, "Dismiss update", 0);
+    assert_eq!(a.get_update_version(), "1.2.3");
+    assert_eq!(a.get_update_progress(), 47);
+    snap("native-update-progress");
+    updates
+        .send(Event::UpdateFailed("Verification failed".into()))
+        .unwrap();
+    app.tick(ui);
+    assert_eq!(a.get_update_progress(), -1);
+    assert!(!a.get_update_error().is_empty());
+    app.act(ui, "Dismiss update", 0);
+    assert!(a.get_update_version().is_empty());
+    assert_eq!(a.get_panel(), panel);
+    app.events = original_events;
     app.player.current = Some(0);
     app.player.prefs.current = "0".into();
     app.player.loading = true;

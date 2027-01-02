@@ -598,10 +598,6 @@ impl Browser {
                     rows.push(row(name, "", -10 - n as i32, "↗"))
                 }
             }
-            "Update available" => {
-                rows.push(row(&self.update, "Download and restart", 1, "Update"));
-                rows.push(row("Later", "", 0, "×"))
-            }
             "Reset progress" | "Confirm scan" | "Confirm backup" | "Remove download"
             | "Sign out" => {
                 rows.push(row(&self.panel, "Confirm", 1, "✓"));
@@ -1204,12 +1200,6 @@ impl Browser {
                     "Reset progress" if id == 1 => {
                         self.panel = "Menu".into();
                         return self.interact(ui, "Select", 17);
-                    }
-                    "Update available" if id == 1 => {
-                        crate::placement::save(ui);
-                        self.player.pause(&self.data);
-                        self.send(Action::Update(self.update.clone()))?;
-                        self.tell(&a, "Downloading update…")
                     }
                     "Server management" => match id {
                         -3 => {

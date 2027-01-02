@@ -8,6 +8,9 @@ export struct Book {
 }
 export struct Row { tools:string, title:string, hint:string, value:int, more:string }
 export global App {
+    in-out property<string> update-version;
+    in-out property<string> update-error;
+    in-out property<int> update-progress: -1;
     in-out property<string> section;
     in-out property<bool> print-series;
     in-out property<bool> available;
@@ -270,6 +273,36 @@ component Meter inherits Rectangle {
     in property<float> fraction;
     height:4px;background:#ffffff25;border-radius:2px;
     Rectangle{x:0;width:parent.width * clamp(root.fraction,0,1);height:100%;background:App.green;border-radius:2px;}
+}
+component UpdatePrompt inherits Rectangle {
+    private property<bool> busy: App.update-progress >= 0;
+
+    height:actions-y + (busy ? 20px : 42px) + 19px;
+    private property<length> actions-y: message.y + message.height + 14px;
+    background:#202326;border-radius:18px;border-width:1px;border-color:#ffffff24;
+    drop-shadow-offset-y:12px;drop-shadow-blur:40px;drop-shadow-color:#0007;
+    TouchArea {}
+    Txt{x:19px;y:19px;height:21px;text:"Sonora v" + App.update-version;font-size:17px;font-weight:700;color:App.green;}
+    if !busy: Icon{x:parent.width - 49px;y:5px;width:44px;glyph:@image-url("assets/X.svg");hint:"Dismiss";run=>{App.act("Dismiss update",0);}}
+    message:=Text {
+        x:19px;y:48px;width:parent.width - 60px;height:self.preferred-height + 4px;
+        wrap:word-wrap;vertical-alignment:center;font-size:14px;color:#f5f6f7;
+        text:App.tr(root.busy ? (App.update-progress == 100 ? "Restarting Sonora…" : "Downloading update…")
+            : App.update-error != "" ? App.update-error : "Sonora will save your place, update and restart.");
+    }
+    if !busy: HorizontalLayout {
+        x:19px;y:root.actions-y;height:42px;width:parent.width - 38px;spacing:16px;alignment:start;
+        Pill{title:"Update and restart";colored:true;height:42px;run=>{App.act("Install update",0);}}
+        Rectangle{width:later.preferred-width + 4px;
+            later:=Txt{text:App.tr("Later");font-size:14px;color:hit.has-hover ? App.green : white;}
+            hit:=Tap{clicked=>{App.act("Dismiss update",0);}}
+        }
+    }
+    if busy: Rectangle {
+        x:19px;y:root.actions-y;height:20px;width:parent.width - 38px;
+        Meter{x:0px;width:parent.width - 58px;height:8px;fraction:App.update-progress / 100;}
+        Txt{x:parent.width - 42px;width:42px;horizontal-alignment:right;text:App.update-progress + "%";}
+    }
 }
 component Hero inherits Rectangle {
     in property<Book> book;
@@ -1086,6 +1119,7 @@ export component Sonora inherits Window {
     if App.message!="": Rectangle{y:parent.height - 131px;width:min(parent.width - 48px,msg.preferred-width + (App.undo?120px:36px));height:47px;border-radius:12px;background:#34353b;msg:=Txt{x:15px;width:parent.width - (App.undo?110px:30px);text:App.tr(App.message);font-size:14px;}Tap{clicked=>{App.message="";App.undo=false;}}if App.undo: Txt{x:parent.width - 90px;width:80px;text:App.tr("Undo");font-weight:700;color:App.green;Tap{clicked=>{App.act("Undo",0);}}}}
     }
     public function reset-scroll(){ area.content-y=0px; }
+    if App.update-version!="" && !App.mini: UpdatePrompt{width:min(390px, root.width - 24px);x:root.width - self.width - 12px;y:12px;}
     if App.tip!="": Rectangle{x:clamp(App.tip-x - self.width/2,4px,root.width - self.width - 4px);y:max(4px,App.tip-y - 35px);width:caption.preferred-width + 16px;height:26px;background:#28292d;border-width:1px;border-color:#ffffff32;border-radius:4px;
         caption:=Txt{x:8px;font-size:12px;text:App.tip;}
     }

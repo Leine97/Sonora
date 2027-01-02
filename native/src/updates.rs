@@ -44,8 +44,8 @@ async fn latest() -> Result<Value> {
 pub async fn check() -> Result<Option<String>> {
     available(&latest().await?)
 }
-pub async fn install(v: &str) -> Result<()> {
-    let package = prepare(crate::playback::root(), &latest().await?, v, |_| {}).await?;
+pub async fn install(v: &str, progress: impl Fn(u32)) -> Result<()> {
+    let package = prepare(crate::playback::root(), &latest().await?, v, progress).await?;
     use std::os::windows::fs::OpenOptionsExt;
     let mut file = std::fs::OpenOptions::new()
         .read(true)
